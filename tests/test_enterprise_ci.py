@@ -169,6 +169,19 @@ def test_frontend_dom_contract_and_assets():
         assert anchor in html, f"Missing essential UI DOM anchor: {anchor}"
 
 
+def test_react_frontend_bundle_and_route():
+    """Verify React + Vite + TypeScript frontend bundle builds and serves at /react."""
+    react_dist = PROJECT_ROOT / "frontend-react" / "dist"
+    assert (react_dist / "index.html").exists(), "Missing frontend-react/dist/index.html"
+    html = (react_dist / "index.html").read_text(encoding="utf-8")
+    assert 'id="root"' in html
+
+    client = TestClient(app)
+    res = client.get("/react/")
+    assert res.status_code == 200
+    assert 'id="root"' in res.text
+
+
 def test_secrets_leak_prevention():
     """Ensure no un-ignored credentials or sensitive environment files are committed."""
     gitignore = PROJECT_ROOT / ".gitignore"

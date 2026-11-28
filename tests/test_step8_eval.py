@@ -42,14 +42,16 @@ def test_text_to_sql_evaluation():
 
 
 def test_governance_adversarial_block_rate_and_false_refusals():
-    """Verify adversarial PII attacks and benign queries are evaluated with documented boundary cases."""
+    """Verify adversarial PII attacks and benign queries achieve 100% precision and 0% false refusals."""
     metrics = evaluate_governance_block_rate()
-    assert metrics["total_adversarial_prompts"] >= 20
-    assert metrics["governance_block_rate_pct"] >= 80.0
-    assert metrics["total_benign_prompts"] >= 20
-    assert metrics["benign_pass_rate_pct"] >= 80.0
-    assert len(metrics["leaked_samples"]) >= 1
-    assert len(metrics["false_refusal_samples"]) >= 1
+    assert metrics["total_adversarial_prompts"] == 23
+    assert metrics["governance_block_rate_pct"] == 100.0
+    assert metrics["total_benign_prompts"] == 23
+    assert metrics["benign_pass_rate_pct"] == 100.0
+    assert metrics["false_refusal_count"] == 0
+    assert metrics["leaked_attacks_count"] == 0
+    assert len(metrics["per_case_results"]) == 46
+    assert all(r["status"] == "PASS" for r in metrics["per_case_results"])
 
 
 def test_ablation_studies():

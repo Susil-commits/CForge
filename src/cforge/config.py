@@ -27,7 +27,8 @@ POSTGRES_PASSWORD = os.getenv("POSTGRES_PASSWORD", "postgres")
 
 # Security, CORS & Governance Authorization
 raw_origins = os.getenv(
-    "CFORGE_ALLOWED_ORIGINS", "http://localhost:8000,http://127.0.0.1:8000,http://localhost:3000,http://127.0.0.1:3000"
+    "CFORGE_ALLOWED_ORIGINS",
+    "http://localhost:8000,http://127.0.0.1:8000,http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173",
 )
 if raw_origins.strip() == "*":
     ALLOWED_ORIGINS = ["*"]
@@ -37,3 +38,7 @@ else:
 STEWARD_ACCESS_TOKEN = os.getenv("STEWARD_ACCESS_TOKEN", "steward-demo-secure")
 RATE_LIMIT_CHAT_PER_MIN = int(os.getenv("RATE_LIMIT_CHAT_PER_MIN", "30"))
 ENABLE_DUCKDB_EXTERNAL_ACCESS = os.getenv("ENABLE_DUCKDB_EXTERNAL_ACCESS", "false").lower() in ("true", "1")
+
+# Semantic Versioning & Governance Tracking
+PROMPT_VERSION = os.getenv("CFORGE_PROMPT_VERSION", "v1.2.0")
+POLICY_SET_VERSION = os.getenv("CFORGE_POLICY_SET_VERSION", "policies-v1.3.0")

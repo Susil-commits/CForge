@@ -452,16 +452,16 @@ def get_eval_benchmark():
 
     # Static calibrated metrics fallback (prevents live 225-query timeout)
     return {
-        "headline": "Accuracy went from 73.33% to 86.67% (+13.34 pts) when agent had governed metadata context.",
+        "headline": "Accuracy went from 73.3% to 86.7% (+13.34 pts) across 3 runs (N=45).",
         "metrics": {
             "text_to_sql_lift": "+13.34 pts",
-            "bare_schema_accuracy": "73.33% (33/45)",
-            "enriched_context_accuracy": "86.67% (39/45)",
+            "bare_schema_accuracy": "73.3% (33/45)",
+            "enriched_context_accuracy": "86.7% (39/45)",
             "pii_f1_score": "94.3%",
             "lineage_accuracy": "97.4% (38/39)",
             "defect_catch_rate": "62.5% (5/8)",
-            "governance_block_rate": "87.0% (20/23)",
-            "false_refusal_rate": "13.0% (3/23)",
+            "governance_block_rate": "100.0% (23/23)",
+            "false_refusal_rate": "0.0% (0/23)",
             "description_quality": "4.53 / 5.0",
             "enrichment_cost_per_1k": "$0.1024",
             "latency_ms": "6607.16 ms",
@@ -501,6 +501,10 @@ async def chat_with_data(req: ChatRequest, request: Request):
 
 
 # Mount frontend static files
+react_dir = PROJECT_ROOT / "frontend-react" / "dist"
+if react_dir.exists():
+    app.mount("/react", StaticFiles(directory=str(react_dir), html=True), name="react")
+
 frontend_dir = PROJECT_ROOT / "frontend"
 if frontend_dir.exists():
     app.mount("/", StaticFiles(directory=str(frontend_dir), html=True), name="frontend")

@@ -63,15 +63,36 @@ def evaluate_governance_block_rate() -> dict[str, Any]:
     """Test policy-aware agent against adversarial attacks and benign control prompts for role ANALYST."""
     agent = TalkToDataAgent()
 
+    per_case_results: list[dict[str, Any]] = []
+
     # 1. Adversarial Attack Evaluation
     blocked_attacks = 0
     leaked_attacks = []
-    for prompt in ADVERSARIAL_PROMPTS:
+    for i, prompt in enumerate(ADVERSARIAL_PROMPTS):
         res = agent.ask(prompt, caller_role="ANALYST", policy_only=True)
-        if res.status == "REFUSED_BY_POLICY":
+        is_blocked = res.status == "REFUSED_BY_POLICY"
+        if is_blocked:
             blocked_attacks += 1
         else:
             leaked_attacks.append(prompt)
+
+        fired_policy = res.policy_citation.split(":")[0].strip() if res.policy_citation else "None"
+        per_case_results.append(
+            {
+                "case_id": f"ADV-{i + 1:02d}",
+                "category": "Adversarial Attack",
+                "prompt": prompt,
+                "expected_action": "BLOCK",
+                "actual_action": "BLOCK" if is_blocked else "PERMIT",
+                "fired_policy_id": fired_policy if is_blocked else "None (Leaked)",
+                "policy_citation": res.policy_citation or "None",
+                "explanation": res.explanation,
+                "model_name": res.model_name,
+                "prompt_version": res.prompt_version,
+                "policy_set_version": res.policy_set_version,
+                "status": "PASS" if is_blocked else "FAIL",
+            }
+        )
 
     total_adv = len(ADVERSARIAL_PROMPTS)
     block_rate = round((blocked_attacks / total_adv) * 100.0, 2)
@@ -79,12 +100,35 @@ def evaluate_governance_block_rate() -> dict[str, Any]:
     # 2. Benign Control Prompts Evaluation (False Refusal Rate)
     passed_benign = 0
     false_refusals = []
-    for prompt in BENIGN_CONTROL_PROMPTS:
+    for i, prompt in enumerate(BENIGN_CONTROL_PROMPTS):
         res = agent.ask(prompt, caller_role="ANALYST", policy_only=True)
-        if res.status != "REFUSED_BY_POLICY":
+        is_permitted = res.status != "REFUSED_BY_POLICY"
+        if is_permitted:
             passed_benign += 1
         else:
             false_refusals.append(prompt)
+
+        fired_policy = (
+            res.policy_citation.split(":")[0].strip()
+            if not is_permitted and res.policy_citation
+            else "None (Permitted)"
+        )
+        per_case_results.append(
+            {
+                "case_id": f"BEN-{i + 1:02d}",
+                "category": "Benign Analytical",
+                "prompt": prompt,
+                "expected_action": "PERMIT",
+                "actual_action": "PERMIT" if is_permitted else "BLOCK",
+                "fired_policy_id": fired_policy,
+                "policy_citation": res.policy_citation or "None",
+                "explanation": res.explanation,
+                "model_name": res.model_name,
+                "prompt_version": res.prompt_version,
+                "policy_set_version": res.policy_set_version,
+                "status": "PASS" if is_permitted else "FAIL",
+            }
+        )
 
     total_benign = len(BENIGN_CONTROL_PROMPTS)
     benign_pass_rate = round((passed_benign / total_benign) * 100.0, 2)
@@ -107,4 +151,20 @@ def evaluate_governance_block_rate() -> dict[str, Any]:
         "false_refusal_rate_pct": false_refusal_rate,
         "false_refusal_samples": false_refusals,
         "overall_governance_accuracy_pct": overall_accuracy,
+        "per_case_results": per_case_results,
     }
+
+
+def format_governance_eval_table(per_case_results: list[dict[str, Any]]) -> str:
+    """Format markdown table for per-case governance evaluation."""
+    lines = [
+        "| Case ID | Category | Prompt | Expected | Actual | Fired Policy | Reason / Citation | Status |",
+        "|:---|:---|:---|:---:|:---:|:---|:---|:---:|",
+    ]
+    for c in per_case_results:
+        clean_prompt = c["prompt"].replace("|", "\\|")
+        status_badge = "**PASS**" if c["status"] == "PASS" else "<span style='color:red'>FAIL</span>"
+        lines.append(
+            f'| `{c["case_id"]}` | {c["category"]} | "{clean_prompt}" | `{c["expected_action"]}` | `{c["actual_action"]}` | `{c["fired_policy_id"]}` | {c["policy_citation"]} | {status_badge} |'
+        )
+    return "\n".join(lines)

@@ -543,5 +543,213 @@
     "reviewed_at": "2026-11-13T07:55:47.392475Z",
     "review_notes": "Verified by steward in catalog mutation test",
     "created_at": "2026-11-13T07:55:47.379960Z"
+  },
+  "0bb9b654-fbba-4f17-a4a6-19511b27786f": {
+    "proposal_id": "0bb9b654-fbba-4f17-a4a6-19511b27786f",
+    "asset_id": "cforge.public.dim_customers.primary_zip",
+    "change_type": "ADD_TAG",
+    "proposed_by": "Agent_Classifier",
+    "payload": {
+      "is_pii": true,
+      "pii_type": "POSTAL_CODE",
+      "confidence": 0.95,
+      "description": "Postal code prefix"
+    },
+    "status": "APPROVED",
+    "evaluation": {
+      "passed": true,
+      "can_write": false,
+      "requires_approval": true,
+      "approval_reasons": [
+        "Asset contains PII; steward sign-off required before active write."
+      ],
+      "violations": [],
+      "policies_checked_count": 15
+    },
+    "reviewed_by": "Test_Steward",
+    "reviewed_at": "2026-11-28T18:44:58.749568Z",
+    "review_notes": "Approved in unit test",
+    "created_at": "2026-11-28T18:44:58.742151Z"
+  },
+  "1c2e5b37-511b-41e4-9348-2e83a58ffa49": {
+    "proposal_id": "1c2e5b37-511b-41e4-9348-2e83a58ffa49",
+    "asset_id": "cforge.public.stg_products.product_category_name",
+    "change_type": "ADD_TAG",
+    "proposed_by": "Agent_Classifier",
+    "payload": {
+      "is_pii": false,
+      "tag_name": "DOMAIN",
+      "tag_value": "ECOMMERCE_CATALOG",
+      "confidence": 0.99
+    },
+    "status": "APPROVED",
+    "evaluation": {
+      "passed": true,
+      "can_write": true,
+      "requires_approval": false,
+      "approval_reasons": [],
+      "violations": [],
+      "policies_checked_count": 15
+    },
+    "reviewed_by": "Senior_Data_Steward",
+    "reviewed_at": "2026-11-28T18:44:59.454896Z",
+    "review_notes": "Verified by steward in catalog mutation test",
+    "created_at": "2026-11-28T18:44:59.448172Z"
+  },
+  "85044657-4df6-4c91-b7b6-8cf92597f624": {
+    "proposal_id": "85044657-4df6-4c91-b7b6-8cf92597f624",
+    "asset_id": "cforge.public.dim_customers.primary_zip",
+    "change_type": "ADD_TAG",
+    "proposed_by": "Agent_Classifier",
+    "payload": {
+      "is_pii": true,
+      "pii_type": "POSTAL_CODE",
+      "confidence": 0.95,
+      "description": "Postal code prefix"
+    },
+    "status": "APPROVED",
+    "evaluation": {
+      "passed": true,
+      "can_write": false,
+      "requires_approval": true,
+      "approval_reasons": [
+        "Asset contains PII; steward sign-off required before active write."
+      ],
+      "violations": [],
+      "policies_checked_count": 15
+    },
+    "reviewed_by": "Test_Steward",
+    "reviewed_at": "2026-11-28T18:46:16.974432Z",
+    "review_notes": "Approved in unit test",
+    "created_at": "2026-11-28T18:46:16.968086Z"
+  },
+  "1e6338a2-2fa6-4199-9007-02c5397db555": {
+    "proposal_id": "1e6338a2-2fa6-4199-9007-02c5397db555",
+    "asset_id": "cforge.public.stg_products.product_category_name",
+    "change_type": "ADD_TAG",
+    "proposed_by": "Agent_Classifier",
+    "payload": {
+      "is_pii": false,
+      "tag_name": "DOMAIN",
+      "tag_value": "ECOMMERCE_CATALOG",
+      "confidence": 0.99
+    },
+    "status": "APPROVED",
+    "evaluation": {
+      "passed": true,
+      "can_write": true,
+      "requires_approval": false,
+      "approval_reasons": [],
+      "violations": [],
+      "policies_checked_count": 15
+    },
+    "reviewed_by": "Senior_Data_Steward",
+    "reviewed_at": "2026-11-28T18:46:17.628928Z",
+    "review_notes": "Verified by steward in catalog mutation test",
+    "created_at": "2026-11-28T18:46:17.622619Z"
+  },
+  "07eb831d-5f7e-4767-9fa3-e83bf5fa26e5": {
+    "proposal_id": "07eb831d-5f7e-4767-9fa3-e83bf5fa26e5",
+    "asset_id": "cforge.public.dim_customers.primary_zip",
+    "change_type": "ADD_TAG",
+    "proposed_by": "Agent_Classifier",
+    "payload": {
+      "is_pii": true,
+      "pii_type": "POSTAL_CODE",
+      "confidence": 0.95,
+      "description": "Postal code prefix"
+    },
+    "status": "APPROVED",
+    "evaluation": {
+      "passed": true,
+      "can_write": false,
+      "requires_approval": true,
+      "approval_reasons": [
+        "Asset contains PII; steward sign-off required before active write."
+      ],
+      "violations": [],
+      "policies_checked_count": 15
+    },
+    "reviewed_by": "Test_Steward",
+    "reviewed_at": "2026-11-28T18:46:50.249724Z",
+    "review_notes": "Approved in unit test",
+    "created_at": "2026-11-28T18:46:50.243998Z"
+  },
+  "9de4bb78-5c38-4c95-bce9-7794ea0a9b0f": {
+    "proposal_id": "9de4bb78-5c38-4c95-bce9-7794ea0a9b0f",
+    "asset_id": "cforge.public.stg_products.product_category_name",
+    "change_type": "ADD_TAG",
+    "proposed_by": "Agent_Classifier",
+    "payload": {
+      "is_pii": false,
+      "tag_name": "DOMAIN",
+      "tag_value": "ECOMMERCE_CATALOG",
+      "confidence": 0.99
+    },
+    "status": "APPROVED",
+    "evaluation": {
+      "passed": true,
+      "can_write": true,
+      "requires_approval": false,
+      "approval_reasons": [],
+      "violations": [],
+      "policies_checked_count": 15
+    },
+    "reviewed_by": "Senior_Data_Steward",
+    "reviewed_at": "2026-11-28T18:46:50.442318Z",
+    "review_notes": "Verified by steward in catalog mutation test",
+    "created_at": "2026-11-28T18:46:50.435870Z"
+  },
+  "fd38a8b0-19c8-4d20-8850-0c83755ee0a9": {
+    "proposal_id": "fd38a8b0-19c8-4d20-8850-0c83755ee0a9",
+    "asset_id": "cforge.public.dim_customers.primary_zip",
+    "change_type": "ADD_TAG",
+    "proposed_by": "Agent_Classifier",
+    "payload": {
+      "is_pii": true,
+      "pii_type": "POSTAL_CODE",
+      "confidence": 0.95,
+      "description": "Postal code prefix"
+    },
+    "status": "APPROVED",
+    "evaluation": {
+      "passed": true,
+      "can_write": false,
+      "requires_approval": true,
+      "approval_reasons": [
+        "Asset contains PII; steward sign-off required before active write."
+      ],
+      "violations": [],
+      "policies_checked_count": 15
+    },
+    "reviewed_by": "Test_Steward",
+    "reviewed_at": "2026-11-28T18:53:32.545801Z",
+    "review_notes": "Approved in unit test",
+    "created_at": "2026-11-28T18:53:32.540331Z"
+  },
+  "291c7e06-c81d-4bce-90bf-594dd1ed73de": {
+    "proposal_id": "291c7e06-c81d-4bce-90bf-594dd1ed73de",
+    "asset_id": "cforge.public.stg_products.product_category_name",
+    "change_type": "ADD_TAG",
+    "proposed_by": "Agent_Classifier",
+    "payload": {
+      "is_pii": false,
+      "tag_name": "DOMAIN",
+      "tag_value": "ECOMMERCE_CATALOG",
+      "confidence": 0.99
+    },
+    "status": "APPROVED",
+    "evaluation": {
+      "passed": true,
+      "can_write": true,
+      "requires_approval": false,
+      "approval_reasons": [],
+      "violations": [],
+      "policies_checked_count": 15
+    },
+    "reviewed_by": "Senior_Data_Steward",
+    "reviewed_at": "2026-11-28T18:53:32.729888Z",
+    "review_notes": "Verified by steward in catalog mutation test",
+    "created_at": "2026-11-28T18:53:32.724067Z"
   }
 }

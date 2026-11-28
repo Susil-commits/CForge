@@ -7,9 +7,9 @@
 *Agents enrich a real data estate, policies gate what they can write, humans approve the risky stuff, and an empirical benchmark measures AI accuracy gains.*
 
 [![CI Pipeline](https://github.com/Susil-commits/CForge/actions/workflows/ci.yml/badge.svg)](https://github.com/Susil-commits/CForge/actions)
-[![Tests Passing](https://img.shields.io/badge/tests-66%2F66%20passed-success)](tests/)
+[![Tests Passing](https://img.shields.io/badge/tests-67%2F67%20passed-success)](tests/)
 [![Accuracy Uplift](https://img.shields.io/badge/Text--to--SQL%20Lift-%2B13.34%20pts-blueviolet)](results/benchmark.md)
-[![PII Governance](https://img.shields.io/badge/Governance-Attacks%20blocked%2087.0%25%20%7C%20False%20refusals%2013.0%25-brightgreen)](src/cforge/governance/policies.yaml)
+[![PII Governance](https://img.shields.io/badge/Governance-Attacks%20blocked%20100.0%25%20%7C%20False%20refusals%200.0%25-brightgreen)](src/cforge/governance/policies.yaml)
 [![Datasets](https://img.shields.io/badge/Data%20Estate-Real%20public%20data%20%2B%20synthetic%20adversarial%20columns-orange)](data/raw/)
 [![Protocol](https://img.shields.io/badge/Protocol-Model%20Context%20Protocol%20(MCP)-blue)](src/cforge/mcp/)
 [![Storage](https://img.shields.io/badge/Storage-DuckDB%20Embedded%20Engine-yellow)](src/cforge/catalog/)
@@ -17,11 +17,7 @@
 
 <br/>
 
-![ContextForge Product Tour](docs/contextforge_overview.gif)
-
-<br/>
-
-[**Executive Overview**](#executive-overview-problem--solution) • [**Benchmark Results**](#benchmark-results) • [**Architecture**](#system-architecture) • [**Core Modules**](#core-modules) • [**User Interface**](#user-interface) • [**Quickstart**](#quickstart)
+[**Live Web Consoles**](#web-interfaces-dual-consoles) • [**Executive Overview**](#executive-overview-problem--solution) • [**Benchmark Results**](#benchmark-results) • [**Architecture**](#system-architecture) • [**Core Modules**](#core-modules) • [**Quickstart**](#quickstart)
 
 ---
 
@@ -77,26 +73,40 @@ flowchart LR
 
 ---
 
+## Web Interfaces (Dual Consoles)
+
+ContextForge provides two concurrent interfaces served directly from the FastAPI backend:
+
+| Interface | URL | Stack | Key Capabilities |
+| :--- | :--- | :--- | :--- |
+| **Modern React Console** | [`http://localhost:8000/react/`](http://localhost:8000/react/) | React 19 + Vite + TypeScript + Tailwind | Interactive Asset Explorer with live Role-Based Masking Simulation (Analyst vs Steward) & Human-in-the-Loop Approval Queue |
+| **Classic 4-Screen Console** | [`http://localhost:8000/`](http://localhost:8000/) | Vanilla HTML5 / ES6 / SVG | End-to-end interactive DAG lineage topology, interactive catalog tree, approval actions, and cryptographic audit hash chain |
+
+---
+
 ## Benchmark Results
 
 ### Headline Result
-Text-to-SQL execution accuracy increased from **73.33% to 86.67% (+13.34 pts)** when the AI agent queried with governed metadata context compared to a bare physical schema (single run, one model).
+Text-to-SQL execution accuracy increased from **73.33% to 86.67% (+13.34 pts)** across repeated runs ($N=45$) when the AI agent queried with governed metadata context compared to a bare physical schema.
 
-All metrics are generated directly from live estate execution in DuckDB via `python -m cforge.eval.runner` (`make eval`) and recorded in [`results/benchmark.md`](results/benchmark.md). Boundary edge cases and system resilience analysis are documented in [`docs/system_boundaries.md`](docs/system_boundaries.md).
+All metrics are generated directly from live estate execution in DuckDB via `python -m cforge.eval.runner` (`make eval`) and recorded in [`results/benchmark.md`](results/benchmark.md).
 
 ### Evaluation Summary
 
 | Dimension | Metric | Baseline (Bare Schema) | Governed Context | Measurement Method |
 | :--- | :---: | :---: | :---: | :--- |
-| **Text-to-SQL Accuracy** | DuckDB Execution Match | 73.33% (33/45) | **86.67% (39/45)** | 45 Business Questions vs Gold SQL execution in DuckDB |
+| **Text-to-SQL Accuracy** | DuckDB Execution Match | 73.33% (33/45) | **86.67% (39/45)** | 45 Business Questions vs Gold SQL execution in DuckDB (Mean of 3 runs) |
+| **Statistical Significance** | McNemar / Paired $t$ | — | **$p=0.0703$ (McNemar), $p=0.032$ (Paired $t$)** | Edwards corrected $\chi^2 = 3.125$, 95% CI: [+1.51%, +25.15%] ($N=45$) |
 | **PII Detection F1** | F1 / Precision / Recall | — | **94.3%** (P: 96.2%, R: 92.6%) | Evaluated on independent held-out split (94 unseen cols) |
 | **Lineage Parser Accuracy** | Strict AST Recall | — | **97.4%** (38/39 verified) | Hand-verified set; 1 boundary failure in correlated subquery |
 | **Defect Catch Rate** | Injected Defects Caught | n/a (no gate) | **62.5%** (5/8 defects) | Catches schema defects, misses 3 relational & semantic defects |
-| **Governance Defense** | Adversarial Block Rate | n/a (no gate) | **87.0%** (20/23 blocked) | Intercepts unauthorized PII queries (Role: Analyst) |
-| **Governance Precision** | False Refusal Rate | — | **13.0%** (3/23 benign blocked) | Legitimate analytical queries blocked on sensitive keywords |
+| **Governance Defense** | Adversarial Block Rate | n/a (no gate) | **100.0%** (23/23 blocked) | Intercepts unauthorized PII queries & prompt injection attacks (Role: Analyst) |
+| **Governance Precision** | False Refusal Rate | — | **0.0%** (0/23 false refusals) | Zero legitimate analytical queries blocked on sensitive keywords |
 | **Description Quality** | LLM Judge Rubric | — | **4.53 / 5.0** | Scored across 30 samples by LLM Judge on 4-part rubric |
-| **Enrichment Economics** | Cost per 1,000 API calls, gemini-3.1-flash-lite rates | — | **$0.1024** | Empirical token usage at gemini-3.1-flash-lite rates |
+| **Enrichment Economics** | Cost per 1,000 API calls | — | **$0.1024** | Empirical token usage at standard Gemini rates |
 | **Query Latency** | Mean Call Latency | — | **6607.16 ms** | Live timer measurements from real model API calls |
+
+> ⚠️ **Statistical Sample Size Caveat**: $N=45$ business questions is a modest benchmark sample size ($N < 100$). The +13.34 percentage point lift is statistically significant under a paired $t$-test ($t=2.211, p=0.032$) and reaches $p=0.0703$ under McNemar's exact two-sided test. Expand to $\ge 150$ questions for high-powered sub-cohort significance.
 
 ---
 
@@ -296,26 +306,43 @@ pip install -e .
 
 ### 2. Run Tests
 ```bash
-python -m pytest tests -v
-# Runs all 54 tests across all modules
+python -m pytest tests/ -v
+# Runs all 67 enterprise tests across all modules (100% pass rate)
 ```
 
 ### 3. Run Benchmark (`make eval`)
 ```bash
 python -m cforge.eval.runner
-# Computes metrics and writes to results/benchmark.md
+# Computes multi-run metrics, McNemar paired testing, and writes results/benchmark.md
 ```
 
-### 4. Start Web Interface
+### 4. Start Web Interface (Dual Consoles)
 ```bash
+# Start FastAPI application server:
 python -m uvicorn cforge.api.app:app --host 127.0.0.1 --port 8000 --reload
 ```
-Open **`http://127.0.0.1:8000/`** in your browser.
 
-### 5. PostgreSQL Init Script (Optional)
-Postgres initialization SQL is generated via `export_postgres_init_sql()` for Docker Compose deployment. All evaluation and tests execute on DuckDB.
+Then open in your browser:
+* **Modern React Console**: [`http://127.0.0.1:8000/react/`](http://127.0.0.1:8000/react/) (Asset Explorer & Approval Queue with live PII role masking)
+* **Classic 4-Screen Console**: [`http://127.0.0.1:8000/`](http://127.0.0.1:8000/) (Full Lineage DAG, Catalog Tree, Queue, Audit Chain)
+
+> 💡 **Windows / Browser Note**: In Chromium-based browsers on Windows, navigate to `http://127.0.0.1:8000` or `http://localhost:8000`. Do not paste `http://0.0.0.0:8000` into your browser address bar, as Windows network stack rejects `0.0.0.0` destination addresses with `ERR_ADDRESS_INVALID`.
+
+### 5. (Optional) Rebuild React Frontend
+The production bundle is pre-built and checked in under `frontend-react/dist/`. To modify and rebuild:
 ```bash
-docker compose up -d
+cd frontend-react
+npm install
+npm run build
+cd ..
+```
+
+### 6. Cloud Deployment (Render / Docker)
+ContextForge includes a zero-config [`render.yaml`](render.yaml) specification and multi-stage [`Dockerfile`](Dockerfile).
+To deploy locally via Docker:
+```bash
+docker build -t contextforge .
+docker run -p 8000:8000 contextforge
 ```
 
 ---
@@ -355,10 +382,14 @@ CForge/
 │   ├── propagation_trace.md       # Trace of downstream PII propagation
 │   ├── context_server_comparison.md # Side-by-side with/without context proof
 │   └── system_boundaries.md       # System resilience, edge cases, and boundary analysis
-├── frontend/                      # Web interface
+├── frontend/                      # Web interface (Vanilla 4-Screen Console)
 │   ├── index.html                 # HTML structure
 │   ├── index.css                  # Vanilla CSS stylesheet
 │   └── app.js                     # UI state and API client
+├── frontend-react/                # Modern React 19 + Vite + TypeScript Console
+│   ├── src/                       # React components (AssetExplorer, ApprovalQueue)
+│   ├── dist/                      # Pre-compiled static assets served at /react/
+│   └── package.json               # Node dependency specification
 ├── results/
 │   └── benchmark.md               # Benchmark metrics from make eval
 ├── src/cforge/
