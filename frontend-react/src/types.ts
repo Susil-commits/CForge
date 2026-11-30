@@ -28,33 +28,50 @@ export interface AssetContextResponse {
   asset_id: string;
   name: string;
   description?: string;
-  governance_tier?: string;
   owner?: string;
   certification_status?: string;
-  quality_score?: number;
-  role_view?: string;
-  pii_redacted?: boolean;
+  quality_score?: number | null;
+  caller_role?: string;
   columns?: Array<{
+    column_asset_id: string;
     column_name: string;
     data_type: string;
     description: string;
     is_pii: boolean;
     pii_type: string;
     is_masked: boolean;
-    sample_values?: string[];
+    masking_policy?: string | null;
   }>;
-  upstream_lineage?: string[];
-  downstream_lineage?: string[];
-  glossary_terms?: string[];
-  raw_schema?: string;
+  tags?: Array<{
+    name: string;
+    value: string | null;
+    confidence: number | null;
+    source: string;
+    reason: string | null;
+  }>;
 }
 
 export interface ProposalPayload {
   is_pii?: boolean;
   pii_type?: string;
-  confidence?: number;
+  confidence?: number | null;
   description?: string;
   [key: string]: unknown;
+}
+
+export interface PolicyEvaluationSummary {
+  passed: boolean;
+  can_write: boolean;
+  requires_approval: boolean;
+  approval_reasons?: string[];
+  violations?: Array<{
+    policy_id: string;
+    policy_name: string;
+    severity: string;
+    message: string;
+    blocked: boolean;
+  }>;
+  policies_checked_count?: number;
 }
 
 export interface Proposal {
@@ -62,13 +79,13 @@ export interface Proposal {
   asset_id: string;
   change_type: string;
   proposed_by: string;
-  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'AUTO_APPROVED';
   created_at: string;
   payload: ProposalPayload;
-  policy_violations?: string[];
-  steward_name?: string | null;
+  evaluation?: PolicyEvaluationSummary | null;
+  reviewed_by?: string | null;
   reviewed_at?: string | null;
-  reviewer_notes?: string | null;
+  review_notes?: string | null;
 }
 
 export interface HealthStatus {
@@ -79,7 +96,8 @@ export interface HealthStatus {
   architecture: string;
   cloud_backend: string;
   db_healthy: boolean;
-  db_latency_ms: number;
+  db_latency_ms: number | null;
+  db_error?: string | null;
   audit_chain_verified: boolean;
   audit_chain_length: number;
 }

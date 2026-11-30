@@ -12,7 +12,7 @@ from typing import Any
 
 import duckdb
 
-from cforge.config import ESTATE_DB_PATH, GOLD_LABELS_PATH, METADATA_DB_PATH
+from cforge.config import ESTATE_DB_PATH, METADATA_DB_PATH, PROJECT_ROOT
 
 
 class MetadataStore:
@@ -213,7 +213,7 @@ class MetadataStore:
                     asset_data.get("data_type"),
                     asset_data.get("owner", "Data Governance Guild"),
                     asset_data.get("certification_status", "DRAFT"),
-                    asset_data.get("quality_score", 1.0),
+                    asset_data.get("quality_score"),
                     new_version,
                 ),
             )
@@ -233,8 +233,8 @@ class MetadataStore:
         asset_id: str,
         tag_name: str,
         tag_value: str | None = None,
-        confidence: float = 1.0,
-        source: str = "AGENT",
+        confidence: float | None = None,
+        source: str = "PIPELINE",
         reason: str | None = None,
     ) -> str:
         """Attach a classification or governance tag to an asset."""
@@ -267,129 +267,190 @@ class MetadataStore:
         return edge_id
 
     def populate_from_estate(self, estate_db_path: Path | None = None):
-        """Populate the catalog tables and columns from the real data estate."""
+        """Populate the catalog tables, columns, tags, quality scores, and lineage using system pipelines (never reading gold evaluation labels)."""
+        from cforge.enrichment.classifier import HeuristicClassifierPipeline
+        from cforge.enrichment.describer import HeuristicDescriberPipeline
+        from cforge.enrichment.glossary_mapper import HeuristicGlossaryMapperPipeline
+        from cforge.enrichment.profiler import EstateProfiler
+        from cforge.enrichment.quality_proposer import HeuristicQualityProposerPipeline
+        from cforge.lineage.parser import LineageParser
+        from cforge.lineage.propagator import LineagePropagator
+        from cforge.quality.runner import QualityRunner
+
         e_path = estate_db_path or ESTATE_DB_PATH
-        estate_conn = duckdb.connect(str(e_path))
-        tables = estate_conn.execute("SHOW TABLES").fetchall()
+        profiler = EstateProfiler(str(e_path))
+        describer = HeuristicDescriberPipeline()
+        classifier = HeuristicClassifierPipeline()
+        glossary_mapper = HeuristicGlossaryMapperPipeline()
+        quality_proposer = HeuristicQualityProposerPipeline()
+        quality_runner = QualityRunner(str(e_path))
 
-        # Database node
-        self.upsert_asset(
-            {
-                "asset_id": "cforge",
-                "asset_type": "DATABASE",
-                "name": "cforge",
-                "description": "ContextForge Central Data Estate",
-                "certification_status": "CERTIFIED",
-            }
-        )
+        models_dir = PROJECT_ROOT / "src" / "cforge" / "estate" / "models"
+        lineage_parser = LineageParser()
+        parsed_edges = lineage_parser.parse_models_directory(models_dir) if models_dir.exists() else []
+        upstream_map: dict[str, list[str]] = {}
+        for edge in parsed_edges:
+            tgt_key = f"{edge.target_table}.{edge.target_column}"
+            upstream_map.setdefault(tgt_key, []).append(f"{edge.source_table}.{edge.source_column}")
 
-        for (t_name,) in tables:
-            table_asset_id = f"cforge.public.{t_name}"
-            # Certify key production marts
-            is_certified = (
-                "CERTIFIED"
-                if (t_name.startswith("dim_") or t_name.startswith("fct_") or t_name.startswith("customer_ltv"))
-                else "DRAFT"
-            )
+        estate_conn = duckdb.connect(str(e_path), read_only=True)
+        try:
+            tables = estate_conn.execute("SHOW TABLES").fetchall()
+
+            # Database node
             self.upsert_asset(
                 {
-                    "asset_id": table_asset_id,
-                    "parent_id": "cforge",
-                    "asset_type": "TABLE",
-                    "name": t_name,
-                    "display_name": t_name.replace("_", " ").title(),
-                    "certification_status": is_certified,
-                    "owner": "Analytics Engineering" if is_certified == "CERTIFIED" else "Data Engineering",
+                    "asset_id": "cforge",
+                    "asset_type": "DATABASE",
+                    "name": "cforge",
+                    "description": "ContextForge Central Data Estate",
+                    "certification_status": "CERTIFIED",
                 }
             )
 
-            cols = estate_conn.execute(f"DESCRIBE {t_name}").fetchall()
-            for col_name, col_type, *_ in cols:
-                col_asset_id = f"{table_asset_id}.{col_name}"
+            initial_pii_roots: list[tuple[str, str, str, float | None]] = []
+
+            for (t_name,) in tables:
+                table_asset_id = f"cforge.public.{t_name}"
+                is_certified = (
+                    "CERTIFIED"
+                    if (t_name.startswith("dim_") or t_name.startswith("fct_") or t_name.startswith("customer_ltv"))
+                    else "DRAFT"
+                )
+
+                cols = estate_conn.execute(f"DESCRIBE {t_name}").fetchall()
+                table_rules = []
+                col_profiles = []
+                for col_name, col_type, *_ in cols:
+                    profile = profiler.profile_column(t_name, col_name, conn=estate_conn)
+                    col_profiles.append((col_name, col_type, profile))
+                    q_prop = quality_proposer.propose_rules(profile)
+                    table_rules.extend(q_prop.suggested_rules)
+
+                q_report = quality_runner.evaluate_table_quality(t_name, table_rules)
+
                 self.upsert_asset(
                     {
-                        "asset_id": col_asset_id,
-                        "parent_id": table_asset_id,
-                        "asset_type": "COLUMN",
-                        "name": col_name,
-                        "data_type": col_type,
+                        "asset_id": table_asset_id,
+                        "parent_id": "cforge",
+                        "asset_type": "TABLE",
+                        "name": t_name,
+                        "display_name": t_name.replace("_", " ").title(),
+                        "description": f"Materialized estate table '{t_name}' ({len(col_profiles)} columns).",
                         "certification_status": is_certified,
+                        "owner": "Analytics Engineering" if is_certified == "CERTIFIED" else "Data Engineering",
+                        "quality_score": q_report.quality_score,
                     }
                 )
 
-        # Load gold labels tags
-        if GOLD_LABELS_PATH.exists():
-            import csv
+                for col_name, col_type, profile in col_profiles:
+                    col_asset_id = f"{table_asset_id}.{col_name}"
+                    up_sources = upstream_map.get(f"{t_name}.{col_name}")
+                    desc_res = describer.describe(profile, lineage_upstream=up_sources)
+                    clf_res = classifier.classify(profile)
+                    gloss_res = glossary_mapper.map_term(profile)
 
-            with open(GOLD_LABELS_PATH, encoding="utf-8") as f:
-                reader = csv.DictReader(f)
-                for row in reader:
-                    t_name = row["table_name"]
-                    c_name = row["column_name"]
-                    col_asset_id = f"cforge.public.{t_name}.{c_name}"
+                    self.upsert_asset(
+                        {
+                            "asset_id": col_asset_id,
+                            "parent_id": table_asset_id,
+                            "asset_type": "COLUMN",
+                            "name": col_name,
+                            "data_type": col_type,
+                            "description": desc_res.description,
+                            "certification_status": is_certified,
+                        }
+                    )
 
-                    # Update description if present
-                    if row.get("true_business_description"):
-                        self.conn.execute(
-                            "UPDATE assets SET description = ? WHERE asset_id = ?",
-                            (row["true_business_description"], col_asset_id),
-                        )
-
-                    # Add PII tag
-                    if row.get("is_pii", "").lower() == "true":
+                    if clf_res.is_pii:
                         self.add_tag(
                             asset_id=col_asset_id,
                             tag_name="PII",
-                            tag_value=row.get("pii_type", "SENSITIVE"),
-                            confidence=1.0,
-                            source="GOLD_STANDARD",
-                            reason="Ground truth gold label verified PII",
+                            tag_value=clf_res.pii_type,
+                            confidence=clf_res.confidence,
+                            source="PIPELINE",
+                            reason="; ".join(clf_res.evidence[:2]) if clf_res.evidence else "Heuristic PII pipeline",
                         )
+                        initial_pii_roots.append((t_name, col_name, clf_res.pii_type, clf_res.confidence))
 
-                    # Add Glossary term mapping
-                    if row.get("glossary_term"):
-                        g_term = row["glossary_term"]
-                        g_id = f"glossary.{g_term.lower().replace(' ', '_')}"
+                    if gloss_res.term_name:
+                        g_id = f"glossary.{gloss_res.term_name.lower().replace(' ', '_')}"
                         self.conn.execute(
                             """
                             INSERT OR IGNORE INTO glossary_terms (term_id, term_name, definition, domain)
-                            VALUES (?, ?, ?, 'Enterprise E-Commerce')
+                            VALUES (?, ?, ?, ?)
                         """,
-                            (g_id, g_term, f"Standard enterprise definition for {g_term}"),
+                            (g_id, gloss_res.term_name, gloss_res.definition, gloss_res.domain),
                         )
                         self.conn.execute(
                             """
                             INSERT OR IGNORE INTO asset_glossary_mappings (mapping_id, asset_id, term_id, confidence, mapped_by)
-                            VALUES (?, ?, ?, 1.0, 'GOLD_STANDARD')
+                            VALUES (?, ?, ?, ?, 'PIPELINE')
                         """,
-                            (str(uuid.uuid4()), col_asset_id, g_id),
+                            (str(uuid.uuid4()), col_asset_id, g_id, gloss_res.confidence),
                         )
 
-        # Register downstream business dashboards consuming marts
-        dashboards = [
-            ("dashboard.executive_revenue", "Executive Revenue Overview", "fct_orders"),
-            ("dashboard.customer_retention", "Customer Retention & LTV Hub", "customer_ltv"),
-            ("dashboard.logistics_control_tower", "Logistics & SLA Tower", "mart_geo_performance"),
-            ("dashboard.customer_360", "Customer 360 Profile", "dim_customers"),
-        ]
-        for d_id, d_name, upstream_tbl in dashboards:
-            self.upsert_asset(
-                {
-                    "asset_id": d_id,
-                    "asset_type": "DASHBOARD",
-                    "name": d_name,
-                    "display_name": d_name,
-                    "certification_status": "CERTIFIED",
-                    "owner": "BI Analytics Team",
+            # Record AST-parsed column lineage edges and propagate PII tags downstream
+            for edge in parsed_edges:
+                self.add_lineage_edge(
+                    source_asset_id=f"cforge.public.{edge.source_table}.{edge.source_column}",
+                    target_asset_id=f"cforge.public.{edge.target_table}.{edge.target_column}",
+                    transformation_type=edge.transformation_type,
+                    transformation_logic=edge.expression,
+                )
+
+            if parsed_edges and initial_pii_roots:
+                propagator = LineagePropagator(parsed_edges)
+                existing_pii = {
+                    r[0]
+                    for r in self.conn.execute("SELECT DISTINCT asset_id FROM tags WHERE tag_name = 'PII'").fetchall()
                 }
-            )
-            # Add table -> dashboard edge
-            self.add_lineage_edge(
-                source_asset_id=f"cforge.public.{upstream_tbl}",
-                target_asset_id=d_id,
-                transformation_type="DASHBOARD_CONSUMPTION",
-                transformation_logic="Direct BI Visual Query",
-            )
+                for root_tbl, root_col, pii_type, init_conf in initial_pii_roots:
+                    for prop in propagator.propagate_tag(
+                        initial_table=root_tbl,
+                        initial_column=root_col,
+                        tag_name="PII",
+                        tag_value=pii_type,
+                        initial_confidence=init_conf,
+                    ):
+                        target_col_id = f"cforge.public.{prop.target_table}.{prop.target_column}"
+                        if target_col_id not in existing_pii:
+                            existing_pii.add(target_col_id)
+                            self.add_tag(
+                                asset_id=target_col_id,
+                                tag_name="PII",
+                                tag_value=prop.tag_value,
+                                confidence=prop.confidence,
+                                source="PROPAGATED",
+                                reason=" -> ".join(prop.reason_chain),
+                            )
+
+            # Register downstream business dashboards consuming marts
+            dashboards = [
+                ("dashboard.executive_revenue", "Executive Revenue Overview", "fct_orders"),
+                ("dashboard.customer_retention", "Customer Retention & LTV Hub", "customer_ltv"),
+                ("dashboard.logistics_control_tower", "Logistics & SLA Tower", "mart_geo_performance"),
+                ("dashboard.customer_360", "Customer 360 Profile", "dim_customers"),
+            ]
+            for d_id, d_name, upstream_tbl in dashboards:
+                self.upsert_asset(
+                    {
+                        "asset_id": d_id,
+                        "asset_type": "DASHBOARD",
+                        "name": d_name,
+                        "display_name": d_name,
+                        "certification_status": "CERTIFIED",
+                        "owner": "BI Analytics Team",
+                    }
+                )
+                self.add_lineage_edge(
+                    source_asset_id=f"cforge.public.{upstream_tbl}",
+                    target_asset_id=d_id,
+                    transformation_type="DASHBOARD_CONSUMPTION",
+                    transformation_logic="Direct BI Visual Query",
+                )
+        finally:
+            estate_conn.close()
 
     def get_downstream_lineage_recursive(self, root_asset_id: str, max_depth: int = 10) -> list[dict[str, Any]]:
         """Traverse downstream lineage graph using a recursive CTE."""

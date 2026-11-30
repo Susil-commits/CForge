@@ -1,4 +1,4 @@
-"""Multi-Agent Parallel Orchestrator with Token, Latency, and Cost Accounting."""
+"""Parallel Enrichment Pipeline Orchestrator with Real Telemetry Accounting."""
 
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -7,28 +7,28 @@ import duckdb
 from pydantic import BaseModel, Field
 
 from cforge.config import ESTATE_DB_PATH
-from cforge.enrichment.classifier import ClassifierAgent
-from cforge.enrichment.describer import DescriberAgent
-from cforge.enrichment.glossary_mapper import GlossaryMapperAgent
+from cforge.enrichment.classifier import ClassifierPipeline
+from cforge.enrichment.describer import DescriberPipeline
+from cforge.enrichment.glossary_mapper import GlossaryMapperPipeline
 from cforge.enrichment.profiler import EstateProfiler
-from cforge.enrichment.quality_proposer import QualityProposerAgent
+from cforge.enrichment.quality_proposer import QualityProposerPipeline
 from cforge.enrichment.reconciler import EnrichmentReconciler, ReconciledEnrichment
 
 
 class AssetEnrichmentTelemetry(BaseModel):
     table_name: str
     column_name: str
-    input_tokens: int
-    output_tokens: int
-    cost_usd: float
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+    cost_usd: float | None = None
     latency_ms: float
     reconciled: ReconciledEnrichment
 
 
 class EstateEnrichmentSummary(BaseModel):
     total_columns_enriched: int
-    total_tokens: int
-    total_cost_usd: float
+    total_tokens: int | None = None
+    total_cost_usd: float | None = None
     total_latency_seconds: float
     auto_approved_count: int
     queued_for_review_count: int
@@ -37,71 +37,63 @@ class EstateEnrichmentSummary(BaseModel):
     telemetry: list[AssetEnrichmentTelemetry] = Field(default_factory=list)
 
 
-class MultiAgentOrchestrator:
-    # Standard LLM Pricing per 1,000 tokens
-    COST_PER_1K_INPUT = 0.00015
-    COST_PER_1K_OUTPUT = 0.00060
+class EnrichmentPipeline:
+    """Orchestrates column profiling, enrichment pipelines/LLM agents, and deterministic reconciliation."""
 
-    def __init__(self, db_path: str | None = None):
+    def __init__(self, db_path: str | None = None, mode: str = "heuristic"):
+        self.mode = mode
         self.profiler = EstateProfiler(db_path or str(ESTATE_DB_PATH))
-        self.describer = DescriberAgent()
-        self.classifier = ClassifierAgent()
-        self.glossary_mapper = GlossaryMapperAgent()
-        self.quality_proposer = QualityProposerAgent()
+        self.describer = DescriberPipeline(mode=mode)
+        self.classifier = ClassifierPipeline(mode=mode)
+        self.glossary_mapper = GlossaryMapperPipeline(mode=mode)
+        self.quality_proposer = QualityProposerPipeline(mode=mode)
         self.reconciler = EnrichmentReconciler()
 
     def enrich_column(
         self, table_name: str, column_name: str, upstream_lineage: list[str] | None = None
     ) -> AssetEnrichmentTelemetry:
-        """Execute all 5 agents and reconciler for a single column with telemetry."""
+        """Execute profiler, enrichment components, and reconciler for a single column with real timing."""
         start_time = time.perf_counter()
 
-        # Step 1: Non-LLM Profiler (Grounded context foundation)
+        # Step 1: Deterministic Statistical Profiler
         profile = self.profiler.profile_column(table_name, column_name)
 
-        # Estimate input tokens based on prompt grounding
-        context_str = f"{profile.model_dump_json()} | Lineage: {upstream_lineage}"
-        input_tokens = len(context_str) // 4 + 120
-
-        # Step 2: Run Agents
+        # Step 2: Run enrichment pipelines (or LLM agents if mode='llm'/'auto')
         desc_res = self.describer.describe(profile, lineage_upstream=upstream_lineage)
         clf_res = self.classifier.classify(profile)
         gloss_res = self.glossary_mapper.map_term(profile)
         qual_res = self.quality_proposer.propose_rules(profile)
 
-        # Step 3: Reconcile disagreements & safety
+        # Step 3: Deterministic safety reconciliation
         reconciled = self.reconciler.reconcile(profile, desc_res, clf_res, gloss_res, qual_res)
 
         elapsed_ms = (time.perf_counter() - start_time) * 1000.0
 
-        # Estimate output tokens from structured results
-        output_str = f"{reconciled.model_dump_json()}"
-        output_tokens = len(output_str) // 4 + 80
-
-        cost_usd = (input_tokens / 1000.0 * self.COST_PER_1K_INPUT) + (output_tokens / 1000.0 * self.COST_PER_1K_OUTPUT)
-
+        # Missing means null: deterministic heuristic mode spends zero LLM tokens/cost.
         return AssetEnrichmentTelemetry(
             table_name=table_name,
             column_name=column_name,
-            input_tokens=input_tokens,
-            output_tokens=output_tokens,
-            cost_usd=round(cost_usd, 6),
+            input_tokens=None,
+            output_tokens=None,
+            cost_usd=None,
             latency_ms=round(elapsed_ms, 2),
             reconciled=reconciled,
         )
 
     def enrich_estate(self, max_workers: int = 8, limit_tables: list[str] | None = None) -> EstateEnrichmentSummary:
-        """Run multi-agent enrichment across the entire estate in parallel."""
+        """Run enrichment across the entire estate in parallel."""
         start_time = time.perf_counter()
         conn = duckdb.connect(self.profiler.db_path, read_only=True)
-        all_tables = [r[0] for r in conn.execute("SHOW TABLES").fetchall()]
-
-        target_tables = limit_tables if limit_tables else all_tables
-        tasks: list[tuple] = []
-        for t in target_tables:
-            cols = [r[0] for r in conn.execute(f"DESCRIBE {t}").fetchall()]
-            for c in cols:
-                tasks.append((t, c))
+        try:
+            all_tables = [r[0] for r in conn.execute("SHOW TABLES").fetchall()]
+            target_tables = limit_tables if limit_tables else all_tables
+            tasks: list[tuple[str, str]] = []
+            for t in target_tables:
+                cols = [r[0] for r in conn.execute(f"DESCRIBE {t}").fetchall()]
+                for c in cols:
+                    tasks.append((t, c))
+        finally:
+            conn.close()
 
         telemetries: list[AssetEnrichmentTelemetry] = []
         with ThreadPoolExecutor(max_workers=max_workers) as executor:
@@ -111,14 +103,17 @@ class MultiAgentOrchestrator:
                 telemetries.append(telemetry)
 
         total_elapsed_seconds = round(time.perf_counter() - start_time, 2)
-        total_minutes = round(total_elapsed_seconds / 60.0, 2)
-        total_tokens = sum(t.input_tokens + t.output_tokens for t in telemetries)
-        total_cost = round(sum(t.cost_usd for t in telemetries), 4)
+        measured_tokens = [t.input_tokens + t.output_tokens for t in telemetries if t.input_tokens is not None and t.output_tokens is not None]
+        measured_costs = [t.cost_usd for t in telemetries if t.cost_usd is not None]
+
+        total_tokens = sum(measured_tokens) if measured_tokens else None
+        total_cost = round(sum(measured_costs), 4) if measured_costs else None
         auto_approved = sum(1 for t in telemetries if t.reconciled.can_auto_write)
         queued = len(telemetries) - auto_approved
         flags_count = sum(len(t.reconciled.flags) for t in telemetries)
 
-        summary_msg = f"{len(telemetries)} columns, ${total_cost:.4f}, {total_minutes} minutes"
+        cost_str = f"${total_cost:.4f}" if total_cost is not None else "null cost (deterministic pipeline)"
+        summary_msg = f"{len(telemetries)} columns, {cost_str}, {total_elapsed_seconds}s"
 
         return EstateEnrichmentSummary(
             total_columns_enriched=len(telemetries),

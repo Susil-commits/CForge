@@ -26,7 +26,7 @@ class TableQualityReport(BaseModel):
     total_rules: int
     passed_rules: int
     failed_rules: int
-    quality_score: float
+    quality_score: float | None = None
     can_certify: bool
     rule_results: list[RuleExecutionResult] = Field(default_factory=list)
 
@@ -97,51 +97,49 @@ class QualityRunner:
 
     def evaluate_table_quality(self, table_name: str, rules: list[SuggestedRule]) -> TableQualityReport:
         """Run all quality rules for a table and compute weighted quality score."""
-        conn = duckdb.connect(self.db_path, read_only=True)
-        results: list[RuleExecutionResult] = []
-
         if not rules:
             return TableQualityReport(
                 table_name=table_name,
                 total_rules=0,
                 passed_rules=0,
                 failed_rules=0,
-                quality_score=1.0,
-                can_certify=True,
+                quality_score=None,
+                can_certify=False,
                 rule_results=[],
             )
 
-        error_failures = 0
-        warning_failures = 0
-        total_weight = 0.0
-        earned_weight = 0.0
+        conn = duckdb.connect(self.db_path, read_only=True)
+        try:
+            results: list[RuleExecutionResult] = []
+            error_failures = 0
+            total_weight = 0.0
+            earned_weight = 0.0
 
-        for r in rules:
-            res = self.execute_rule(conn, table_name, r)
-            results.append(res)
-            weight = 2.0 if r.severity == "ERROR" else 1.0
-            total_weight += weight
-            if res.passed:
-                earned_weight += weight
-            else:
-                if r.severity == "ERROR":
+            for r in rules:
+                res = self.execute_rule(conn, table_name, r)
+                results.append(res)
+                weight = 2.0 if r.severity == "ERROR" else 1.0
+                total_weight += weight
+                if res.passed:
+                    earned_weight += weight
+                elif r.severity == "ERROR":
                     error_failures += 1
-                else:
-                    warning_failures += 1
 
-        passed_count = sum(1 for r in results if r.passed)
-        failed_count = len(results) - passed_count
-        score = round(earned_weight / total_weight, 3) if total_weight > 0 else 1.0
+            passed_count = sum(1 for r in results if r.passed)
+            failed_count = len(results) - passed_count
+            score = round(earned_weight / total_weight, 3) if total_weight > 0 else None
 
-        # Certification gate: quality_score >= 0.85 AND zero ERROR failures
-        can_certify = (score >= 0.85) and (error_failures == 0)
+            # Certification gate: quality_score >= 0.85 AND zero ERROR failures
+            can_certify = (score is not None) and (score >= 0.85) and (error_failures == 0)
 
-        return TableQualityReport(
-            table_name=table_name,
-            total_rules=len(rules),
-            passed_rules=passed_count,
-            failed_rules=failed_count,
-            quality_score=score,
-            can_certify=can_certify,
-            rule_results=results,
-        )
+            return TableQualityReport(
+                table_name=table_name,
+                total_rules=len(rules),
+                passed_rules=passed_count,
+                failed_rules=failed_count,
+                quality_score=score,
+                can_certify=can_certify,
+                rule_results=results,
+            )
+        finally:
+            conn.close()

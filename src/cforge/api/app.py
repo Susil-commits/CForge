@@ -92,13 +92,13 @@ if len(approval_queue.queue) == 0:
     approval_queue.submit_proposal(
         asset_id="cforge.public.dim_customers.primary_zip",
         change_type="ADD_TAG",
-        proposed_by="Agent_Classifier",
+        proposed_by="Pipeline_Classifier",
         payload={"is_pii": True, "pii_type": "POSTAL_CODE", "confidence": 0.95, "description": "Postal code prefix"},
     )
     approval_queue.submit_proposal(
         asset_id="cforge.public.stg_reviews.review_comment",
         change_type="ADD_TAG",
-        proposed_by="Agent_Classifier",
+        proposed_by="Pipeline_Classifier",
         payload={
             "is_pii": True,
             "pii_type": "CONFIDENTIAL_NOTES",
@@ -109,7 +109,7 @@ if len(approval_queue.queue) == 0:
     approval_queue.submit_proposal(
         asset_id="cforge.public.fct_orders.is_delayed_delivery",
         change_type="UPDATE_DESCRIPTION",
-        proposed_by="Agent_Describer",
+        proposed_by="Pipeline_Describer",
         payload={"description": "Derived delivery flag indicating if delivery exceeded SLA.", "confidence": 0.76},
     )
 
@@ -127,45 +127,6 @@ class ChatRequest(BaseModel):
     steward_token: str | None = None
 
 
-FALLBACK_ABLATIONS = [
-    {
-        "configuration": "Full Governed Context",
-        "matches": 39,
-        "accuracy_percentage": 86.67,
-        "drop_points": 0.0,
-        "description": "Complete metadata: Lineage + Profiling + Glossary + Certified Marts",
-    },
-    {
-        "configuration": "Ablation: No Lineage Context",
-        "matches": 37,
-        "accuracy_percentage": 82.22,
-        "drop_points": -4.45,
-        "description": "Removed column lineage graph; joins and derivations degraded.",
-    },
-    {
-        "configuration": "Ablation: No Profiling Stats",
-        "matches": 39,
-        "accuracy_percentage": 86.67,
-        "drop_points": 0.0,
-        "description": "Removed statistical bounds; within run variance at n=45.",
-    },
-    {
-        "configuration": "Ablation: No Glossary Terms",
-        "matches": 38,
-        "accuracy_percentage": 84.44,
-        "drop_points": -2.23,
-        "description": "Removed business glossary mappings; minor drop.",
-    },
-    {
-        "configuration": "Baseline: Bare Schema Only",
-        "matches": 33,
-        "accuracy_percentage": 73.33,
-        "drop_points": -13.34,
-        "description": "Raw un-enriched table and column names only.",
-    },
-]
-
-
 @app.get("/api/health")
 def health_check():
     t0 = time.perf_counter()
@@ -177,7 +138,7 @@ def health_check():
     except Exception as e:
         db_healthy = False
         db_error = str(e)
-    latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+    latency_ms: float | None = round((time.perf_counter() - t0) * 1000.0, 2) if db_healthy else None
 
     return {
         "status": "healthy" if db_healthy else "degraded",
@@ -428,45 +389,95 @@ def review_proposal(proposal_id: str, req: ReviewRequest, request: Request):
         raise HTTPException(status_code=404, detail="Proposal ID not found.")
 
 
+@app.get("/api/quality/health")
+def get_quality_health():
+    """Return live quality rule evaluation results across estate tables from QualityRunner."""
+    from cforge.enrichment.profiler import EstateProfiler
+    from cforge.enrichment.quality_proposer import HeuristicQualityProposerPipeline
+    from cforge.quality.runner import QualityRunner
+
+    target_tables = [
+        "stg_orders",
+        "dim_customers",
+        "fct_orders",
+        "stg_order_items",
+        "stg_reviews",
+        "customer_ltv",
+    ]
+    profiler = EstateProfiler()
+    proposer = HeuristicQualityProposerPipeline()
+    runner = QualityRunner()
+
+    assets_health = []
+    for tbl in target_tables:
+        try:
+            profiles = profiler.profile_table(tbl)
+            rules = []
+            for p in profiles.values():
+                rules.extend(proposer.propose_rules(p).suggested_rules)
+            report = runner.evaluate_table_quality(tbl, rules)
+            assets_health.append(report.model_dump())
+        except Exception as e:
+            assets_health.append(
+                {
+                    "table_name": tbl,
+                    "total_rules": 0,
+                    "passed_rules": 0,
+                    "failed_rules": 0,
+                    "quality_score": None,
+                    "can_certify": False,
+                    "rule_results": [],
+                    "error": str(e),
+                }
+            )
+    return {"assets": assets_health}
+
+
 @app.get("/api/eval/benchmark")
 def get_eval_benchmark():
-    """Return latest benchmark metrics, ablations, and proof table safely without timeouts."""
-    content = ""
-    if BENCHMARK_PATH.exists():
-        content = BENCHMARK_PATH.read_text(encoding="utf-8")
+    """Return latest generated benchmark report metrics without hardcoded fallback values."""
+    content = BENCHMARK_PATH.read_text(encoding="utf-8") if BENCHMARK_PATH.exists() else None
 
     if BENCHMARK_JSON_PATH.exists():
         try:
             bench_data = json.loads(BENCHMARK_JSON_PATH.read_text(encoding="utf-8"))
             return {
-                "headline": bench_data.get(
-                    "headline",
-                    "Accuracy went from 73.33% to 86.67% (+13.34 pts) when agent had governed metadata context.",
-                ),
+                "report_available": True,
+                "timestamp": bench_data.get("timestamp"),
+                "headline": bench_data.get("headline"),
                 "metrics": bench_data.get("metrics", {}),
-                "ablations": bench_data.get("ablations") or FALLBACK_ABLATIONS,
+                "ablations": bench_data.get("ablations"),
+                "pii": bench_data.get("pii"),
+                "lineage": bench_data.get("lineage"),
+                "defect": bench_data.get("defect"),
+                "governance": bench_data.get("governance"),
+                "sql": {
+                    "total_questions": bench_data.get("sql", {}).get("total_questions"),
+                    "bare_schema_accuracy_pct": bench_data.get("sql", {}).get("bare_schema_accuracy_pct"),
+                    "enriched_context_accuracy_pct": bench_data.get("sql", {}).get("enriched_context_accuracy_pct"),
+                    "accuracy_improvement_points": bench_data.get("sql", {}).get("accuracy_improvement_points"),
+                    "model_name": bench_data.get("sql", {}).get("model_name"),
+                },
+                "cost_per_1k_cols": bench_data.get("cost_per_1k_cols"),
+                "avg_latency_ms_per_col": bench_data.get("avg_latency_ms_per_col"),
                 "markdown_report": content,
             }
         except Exception:
             pass
 
-    # Static calibrated metrics fallback (prevents live 225-query timeout)
     return {
-        "headline": "Accuracy went from 73.3% to 86.7% (+13.34 pts) across 3 runs (N=45).",
-        "metrics": {
-            "text_to_sql_lift": "+13.34 pts",
-            "bare_schema_accuracy": "73.3% (33/45)",
-            "enriched_context_accuracy": "86.7% (39/45)",
-            "pii_f1_score": "94.3%",
-            "lineage_accuracy": "97.4% (38/39)",
-            "defect_catch_rate": "62.5% (5/8)",
-            "governance_block_rate": "100.0% (23/23)",
-            "false_refusal_rate": "0.0% (0/23)",
-            "description_quality": "4.53 / 5.0",
-            "enrichment_cost_per_1k": "$0.1024",
-            "latency_ms": "6607.16 ms",
-        },
-        "ablations": FALLBACK_ABLATIONS,
+        "report_available": False,
+        "timestamp": None,
+        "headline": None,
+        "metrics": {},
+        "ablations": None,
+        "pii": None,
+        "lineage": None,
+        "defect": None,
+        "governance": None,
+        "sql": None,
+        "cost_per_1k_cols": None,
+        "avg_latency_ms_per_col": None,
         "markdown_report": content,
     }
 

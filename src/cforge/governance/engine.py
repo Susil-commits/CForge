@@ -48,18 +48,18 @@ class PolicyEngine:
         requires_approval = False
         blocked = False
 
-        # Extract proposal fields
+        # Extract proposal fields (missing means null; never default scores/confidences)
         description = proposal.get("description", "")
         sample_values = proposal.get("sample_values", [])
         is_pii = proposal.get("is_pii", False)
         pii_type = proposal.get("pii_type", "NONE")
         sensitivity = proposal.get("sensitivity_level", "INTERNAL")
-        confidence = proposal.get("confidence", 1.0)
+        confidence = proposal.get("confidence")
         certification_status = proposal.get("certification_status", "DRAFT")
-        quality_score = proposal.get("quality_score", 1.0)
+        quality_score = proposal.get("quality_score")
         owner = proposal.get("owner", None)
-        null_rate = proposal.get("null_percentage", 0.0)
-        has_quality_rules = proposal.get("quality_rules_count", 1) > 0
+        null_rate = proposal.get("null_percentage")
+        quality_rules_count = proposal.get("quality_rules_count")
         is_mart = proposal.get("is_mart", False)
 
         for pol in self.policies:
@@ -92,24 +92,39 @@ class PolicyEngine:
             # POL-003: agent_confidence_threshold
             elif p_name == "agent_confidence_threshold":
                 thresh = pol.get("threshold", 0.80)
-                if confidence < thresh:
+                if confidence is None:
+                    requires_approval = True
+                    approval_reasons.append(f"Proposal confidence is null (threshold {thresh}); steward review required.")
+                elif confidence < thresh:
                     requires_approval = True
                     approval_reasons.append(f"Agent confidence ({confidence:.2f}) below policy threshold ({thresh}).")
 
             # POL-004: certification_quality_gate
             elif p_name == "certification_quality_gate":
                 min_q = pol.get("min_quality_score", 0.85)
-                if certification_status == "CERTIFIED" and quality_score < min_q:
-                    violations.append(
-                        PolicyViolation(
-                            policy_id=p_id,
-                            policy_name=p_name,
-                            severity="HIGH",
-                            message=f"Certification requires quality score >= {min_q}, current is {quality_score}.",
-                            blocked=True,
+                if certification_status == "CERTIFIED":
+                    if quality_score is None:
+                        violations.append(
+                            PolicyViolation(
+                                policy_id=p_id,
+                                policy_name=p_name,
+                                severity="HIGH",
+                                message=f"Certification requires quality score >= {min_q}, current is null.",
+                                blocked=True,
+                            )
                         )
-                    )
-                    blocked = True
+                        blocked = True
+                    elif quality_score < min_q:
+                        violations.append(
+                            PolicyViolation(
+                                policy_id=p_id,
+                                policy_name=p_name,
+                                severity="HIGH",
+                                message=f"Certification requires quality score >= {min_q}, current is {quality_score}.",
+                                blocked=True,
+                            )
+                        )
+                        blocked = True
 
             # POL-005: certification_owner_mandatory
             elif p_name == "certification_owner_mandatory":
@@ -171,7 +186,7 @@ class PolicyEngine:
             # POL-011: high_null_rate_certification_block
             elif p_name == "high_null_rate_certification_block":
                 max_null = pol.get("max_null_rate", 95.0)
-                if certification_status == "CERTIFIED" and null_rate > max_null:
+                if certification_status == "CERTIFIED" and null_rate is not None and null_rate > max_null:
                     violations.append(
                         PolicyViolation(
                             policy_id=p_id,
@@ -185,7 +200,7 @@ class PolicyEngine:
 
             # POL-014: quality_rule_coverage_for_marts
             elif p_name == "quality_rule_coverage_for_marts":
-                if is_mart and not has_quality_rules:
+                if is_mart and (quality_rules_count is None or quality_rules_count <= 0):
                     violations.append(
                         PolicyViolation(
                             policy_id=p_id,

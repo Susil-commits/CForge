@@ -179,10 +179,10 @@ class LLMDiskCache:
         query = """
             SELECT 
                 COUNT(*) as total_entries,
-                COALESCE(SUM(input_tokens), 0) as total_input_tokens,
-                COALESCE(SUM(output_tokens), 0) as total_output_tokens,
-                COALESCE(SUM(cost_usd), 0.0) as total_cost_usd,
-                COALESCE(AVG(latency_ms), 0.0) as avg_latency_ms
+                SUM(input_tokens) as total_input_tokens,
+                SUM(output_tokens) as total_output_tokens,
+                SUM(cost_usd) as total_cost_usd,
+                AVG(latency_ms) as avg_latency_ms
             FROM llm_cache
         """
         params = ()
@@ -193,11 +193,23 @@ class LLMDiskCache:
         with self._get_connection() as conn:
             cursor = conn.execute(query, params)
             row = cursor.fetchone()
+            total_entries = row["total_entries"] or 0
+            if total_entries == 0:
+                return {
+                    "total_entries": 0,
+                    "total_input_tokens": None,
+                    "total_output_tokens": None,
+                    "total_tokens": None,
+                    "total_cost_usd": None,
+                    "avg_latency_ms": None,
+                }
+            in_tok = row["total_input_tokens"] or 0
+            out_tok = row["total_output_tokens"] or 0
             return {
-                "total_entries": row["total_entries"],
-                "total_input_tokens": row["total_input_tokens"],
-                "total_output_tokens": row["total_output_tokens"],
-                "total_tokens": row["total_input_tokens"] + row["total_output_tokens"],
-                "total_cost_usd": round(row["total_cost_usd"], 6),
-                "avg_latency_ms": round(row["avg_latency_ms"], 2),
+                "total_entries": total_entries,
+                "total_input_tokens": in_tok,
+                "total_output_tokens": out_tok,
+                "total_tokens": in_tok + out_tok,
+                "total_cost_usd": round(row["total_cost_usd"], 6) if row["total_cost_usd"] is not None else None,
+                "avg_latency_ms": round(row["avg_latency_ms"], 2) if row["avg_latency_ms"] is not None else None,
             }

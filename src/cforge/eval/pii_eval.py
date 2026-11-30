@@ -9,8 +9,8 @@ from typing import Any
 
 from cforge.config import GOLD_LABELS_PATH
 from cforge.enrichment.classifier import (
-    ClassifierAgent,
-    HeuristicClassifierAgent,
+    ClassifierPipeline,
+    HeuristicClassifierPipeline,
 )
 from cforge.enrichment.profiler import ColumnProfile, EstateProfiler
 
@@ -99,15 +99,15 @@ def evaluate_pii_classification(split: str | None = "held_out", agent_mode: str 
 
     Args:
         split: 'held_out' (default, independent unseen split), 'calibration', or 'all'.
-        agent_mode: 'heuristic' (fast deterministic pattern agent), 'auto', or 'llm'.
+        agent_mode: 'heuristic' (fast deterministic pattern pipeline), 'auto', or 'llm'.
     """
     with open(GOLD_LABELS_PATH, encoding="utf-8") as f:
         reader = csv.DictReader(f)
         gold_rows = list(reader)
 
     profiler = EstateProfiler()
-    agent = ClassifierAgent(mode=agent_mode)
-    heuristic_agent = HeuristicClassifierAgent()
+    pipeline = ClassifierPipeline(mode=agent_mode)
+    heuristic_pipeline = HeuristicClassifierPipeline()
 
     # Filter by split if requested
     target_rows = gold_rows
@@ -116,6 +116,7 @@ def evaluate_pii_classification(split: str | None = "held_out", agent_mode: str 
 
     tp, fp, fn, tn = 0, 0, 0, 0
     h_tp, h_fp, h_fn, h_tn = 0, 0, 0, 0
+    failing_cases: list[dict[str, Any]] = []
 
     for row in target_rows:
         tbl = row["table_name"]
@@ -124,27 +125,47 @@ def evaluate_pii_classification(split: str | None = "held_out", agent_mode: str 
 
         try:
             profile = profiler.profile_column(tbl, col)
-            clf_res = agent.classify(profile)
+            clf_res = pipeline.classify(profile)
             pred_is_pii = clf_res.is_pii
-            h_res = heuristic_agent.classify(profile)
+            h_res = heuristic_pipeline.classify(profile)
             h_is_pii = h_res.is_pii
         except Exception:
             if (tbl, col) in HARD_CASE_PROFILES:
                 profile = HARD_CASE_PROFILES[(tbl, col)]
-                clf_res = agent.classify(profile)
+                clf_res = pipeline.classify(profile)
                 pred_is_pii = clf_res.is_pii
-                h_res = heuristic_agent.classify(profile)
+                h_res = heuristic_pipeline.classify(profile)
                 h_is_pii = h_res.is_pii
             else:
                 continue
 
-        # Primary agent metrics
+        # Primary metrics
         if gold_is_pii and pred_is_pii:
             tp += 1
         elif not gold_is_pii and pred_is_pii:
             fp += 1
+            failing_cases.append(
+                {
+                    "table_name": tbl,
+                    "column_name": col,
+                    "error_type": "FALSE_POSITIVE",
+                    "gold_is_pii": gold_is_pii,
+                    "predicted_is_pii": pred_is_pii,
+                    "predicted_pii_type": clf_res.pii_type,
+                }
+            )
         elif gold_is_pii and not pred_is_pii:
             fn += 1
+            failing_cases.append(
+                {
+                    "table_name": tbl,
+                    "column_name": col,
+                    "error_type": "FALSE_NEGATIVE",
+                    "gold_is_pii": gold_is_pii,
+                    "predicted_is_pii": pred_is_pii,
+                    "predicted_pii_type": clf_res.pii_type,
+                }
+            )
         else:
             tn += 1
 
@@ -165,6 +186,7 @@ def evaluate_pii_classification(split: str | None = "held_out", agent_mode: str 
         **primary_metrics,
         "total_evaluated_columns": primary_metrics["total_evaluated"],
         "evaluated_split": split,
+        "failing_cases": failing_cases,
         "heuristic_baseline": heuristic_metrics,
         "delta_vs_heuristic_f1": round(primary_metrics["f1_score"] - heuristic_metrics["f1_score"], 4),
     }

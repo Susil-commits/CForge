@@ -22,6 +22,8 @@ class InjectedDefect(BaseModel):
     column_name: str
     description: str
     injected_count: int
+    caught: bool | None = None
+    outcome_note: str | None = None
 
 
 class DefectCatchReport(BaseModel):
@@ -244,9 +246,14 @@ class DefectInjector:
             ],
         }
 
+        clean_runner = QualityRunner(db_path=str(self.estate_path))
+        false_positives = 0
+        for tbl_name, tbl_rules in rules_suite.items():
+            clean_report = clean_runner.evaluate_table_quality(tbl_name, tbl_rules)
+            false_positives += clean_report.failed_rules
+
         runner = QualityRunner(db_path=str(self.sandbox_path))
         caught_count = 0
-        false_positives = 0
 
         for defect in defects:
             tbl_rules = rules_suite.get(defect.table_name, [])
@@ -259,20 +266,28 @@ class DefectInjector:
                     caught = True
                     break
 
+            defect.caught = caught
             if caught:
                 caught_count += 1
+                defect.outcome_note = "Caught by deterministic quality rule"
+            else:
+                defect.outcome_note = f"Missed ({defect.defect_type.replace('_', ' ').lower()})"
 
         total = len(defects)
         missed = total - caught_count
-        catch_rate = round((caught_count / total) * 100.0, 2)
-        proof = f"Rules caught {caught_count} of {total} injected defects ({catch_rate}%), with {false_positives} false positives."
+        catch_rate = round((caught_count / total) * 100.0, 2) if total > 0 else None
+        proof = (
+            f"Rules caught {caught_count} of {total} injected defects ({catch_rate}%), with {false_positives} false positives."
+            if catch_rate is not None
+            else "No defects evaluated."
+        )
 
         return DefectCatchReport(
             total_injected_defects=total,
             caught_defects=caught_count,
             missed_defects=missed,
             false_positives=false_positives,
-            catch_rate_percentage=catch_rate,
+            catch_rate_percentage=catch_rate if catch_rate is not None else 0.0,
             proof_message=proof,
             injected_details=defects,
         )

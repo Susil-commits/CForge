@@ -100,7 +100,8 @@ class ApprovalQueue:
                     is_pii = proposal.payload.get("is_pii", False)
                     tag_name = proposal.payload.get("tag_name", "PII" if is_pii else "TAG")
                     tag_val = proposal.payload.get("pii_type") or proposal.payload.get("tag_value") or "TRUE"
-                    conf = float(proposal.payload.get("confidence", 1.0))
+                    conf_raw = proposal.payload.get("confidence")
+                    conf = float(conf_raw) if conf_raw is not None else None
                     self.store.add_tag(
                         asset_id=proposal.asset_id,
                         tag_name=tag_name,
@@ -149,13 +150,14 @@ class ApprovalQueue:
             raise KeyError(f"Proposal {proposal_id} not found in queue.")
 
         proposal = self.queue[proposal_id]
-        if decision.upper() == "APPROVE":
+        norm_decision = decision.strip().upper()
+        if norm_decision in {"APPROVE", "APPROVED"}:
             proposal.status = "APPROVED"
             proposal.reviewed_by = steward_name
             proposal.reviewed_at = datetime.now(timezone.utc)
             proposal.review_notes = notes
             self._apply_to_store(proposal, steward_name=steward_name, notes=notes)
-        else:
+        elif norm_decision in {"REJECT", "REJECTED"}:
             proposal.status = "REJECTED"
             proposal.reviewed_by = steward_name
             proposal.reviewed_at = datetime.now(timezone.utc)

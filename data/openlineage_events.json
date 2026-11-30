@@ -1,9 +1,9 @@
 [
   {
     "eventType": "COMPLETE",
-    "eventTime": "2026-11-28T18:53:19.264537+00:00",
+    "eventTime": "2026-11-30T14:25:56.994321+00:00",
     "run": {
-      "runId": "742d4aac-0f66-46a6-a759-9ba0ef688ed4",
+      "runId": "0e6b97d7-6103-4c22-87f6-4dd5355fbf9c",
       "facets": {}
     },
     "job": {
@@ -14,12 +14,12 @@
     "inputs": [
       {
         "namespace": "cforge.dataops",
-        "name": "fct_orders",
+        "name": "dim_customers",
         "facets": {}
       },
       {
         "namespace": "cforge.dataops",
-        "name": "dim_customers",
+        "name": "fct_orders",
         "facets": {}
       }
     ],
@@ -162,9 +162,9 @@
   },
   {
     "eventType": "COMPLETE",
-    "eventTime": "2026-11-28T18:53:19.264567+00:00",
+    "eventTime": "2026-11-30T14:25:56.994356+00:00",
     "run": {
-      "runId": "271fa27d-e17f-47b0-803c-671fa25437d2",
+      "runId": "848c1b2f-ab87-4f91-b109-d3d26d05589c",
       "facets": {}
     },
     "job": {
@@ -175,12 +175,12 @@
     "inputs": [
       {
         "namespace": "cforge.dataops",
-        "name": "stg_customers",
+        "name": "stg_orders",
         "facets": {}
       },
       {
         "namespace": "cforge.dataops",
-        "name": "stg_orders",
+        "name": "stg_customers",
         "facets": {}
       }
     ],
@@ -290,9 +290,9 @@
   },
   {
     "eventType": "COMPLETE",
-    "eventTime": "2026-11-28T18:53:19.264579+00:00",
+    "eventTime": "2026-11-30T14:25:56.994372+00:00",
     "run": {
-      "runId": "7eb274c1-1432-4496-8bd7-400061e1c393",
+      "runId": "b33d803f-3798-47f2-989d-daff35a7a536",
       "facets": {}
     },
     "job": {
@@ -402,9 +402,9 @@
   },
   {
     "eventType": "COMPLETE",
-    "eventTime": "2026-11-28T18:53:19.264589+00:00",
+    "eventTime": "2026-11-30T14:25:56.994392+00:00",
     "run": {
-      "runId": "442e4082-bd38-4827-ab1c-2620e4a6acb4",
+      "runId": "3a566e5c-5432-4ec0-a30b-2f3b9931f50b",
       "facets": {}
     },
     "job": {
@@ -530,9 +530,9 @@
   },
   {
     "eventType": "COMPLETE",
-    "eventTime": "2026-11-28T18:53:19.264600+00:00",
+    "eventTime": "2026-11-30T14:25:56.994405+00:00",
     "run": {
-      "runId": "6dab73fd-8f4a-4601-8b78-cc1c19cbd6d7",
+      "runId": "801b99c7-c569-404c-a7f9-a228f28926d9",
       "facets": {}
     },
     "job": {
@@ -543,22 +543,22 @@
     "inputs": [
       {
         "namespace": "cforge.dataops",
-        "name": "stg_customers",
-        "facets": {}
-      },
-      {
-        "namespace": "cforge.dataops",
-        "name": "stg_order_items",
-        "facets": {}
-      },
-      {
-        "namespace": "cforge.dataops",
         "name": "stg_reviews",
         "facets": {}
       },
       {
         "namespace": "cforge.dataops",
         "name": "stg_orders",
+        "facets": {}
+      },
+      {
+        "namespace": "cforge.dataops",
+        "name": "stg_customers",
+        "facets": {}
+      },
+      {
+        "namespace": "cforge.dataops",
+        "name": "stg_order_items",
         "facets": {}
       }
     ],
@@ -757,12 +757,12 @@
                   {
                     "namespace": "cforge.dataops",
                     "name": "stg_orders",
-                    "field": "delivered_customer_at"
+                    "field": "estimated_delivery_at"
                   },
                   {
                     "namespace": "cforge.dataops",
                     "name": "stg_orders",
-                    "field": "estimated_delivery_at"
+                    "field": "delivered_customer_at"
                   }
                 ],
                 "transformationDescription": "CASE WHEN o.delivered_customer_at > o.estimated_delivery_at THEN TRUE ELSE FALSE END AS is_delayed_delivery",
@@ -777,9 +777,9 @@
   },
   {
     "eventType": "COMPLETE",
-    "eventTime": "2026-11-28T18:53:19.264614+00:00",
+    "eventTime": "2026-11-30T14:25:56.994424+00:00",
     "run": {
-      "runId": "3cbafc2c-53e7-4283-8dbf-52142f076781",
+      "runId": "f2485a24-2175-426a-b917-0f2bc6981706",
       "facets": {}
     },
     "job": {
@@ -889,9 +889,9 @@
   },
   {
     "eventType": "COMPLETE",
-    "eventTime": "2026-11-28T18:53:19.264623+00:00",
+    "eventTime": "2026-11-30T14:25:56.994441+00:00",
     "run": {
-      "runId": "e00ee1d6-403c-40db-8e3d-2a3a9e0663ac",
+      "runId": "9c4dec22-ff47-43ce-a80a-5aeb1bb8d5d7",
       "facets": {}
     },
     "job": {
@@ -902,7 +902,7 @@
     "inputs": [
       {
         "namespace": "cforge.dataops",
-        "name": "raw_nw_orders",
+        "name": "stg_orders",
         "facets": {}
       },
       {
@@ -912,7 +912,7 @@
       },
       {
         "namespace": "cforge.dataops",
-        "name": "stg_orders",
+        "name": "raw_nw_orders",
         "facets": {}
       }
     ],
@@ -963,12 +963,12 @@
                   {
                     "namespace": "cforge.dataops",
                     "name": "raw_nw_orders",
-                    "field": "order_date"
+                    "field": "customer_id"
                   },
                   {
                     "namespace": "cforge.dataops",
                     "name": "raw_nw_orders",
-                    "field": "customer_id"
+                    "field": "order_date"
                   }
                 ],
                 "transformationDescription": "f.order_sequence_rank",
@@ -999,9 +999,9 @@
   },
   {
     "eventType": "COMPLETE",
-    "eventTime": "2026-11-28T18:53:19.264633+00:00",
+    "eventTime": "2026-11-30T14:25:56.994452+00:00",
     "run": {
-      "runId": "b45cf187-d6e7-4d27-8642-b1f74176b63a",
+      "runId": "3fea4c62-4d67-42aa-89e0-23774f1fe5af",
       "facets": {}
     },
     "job": {
@@ -1127,9 +1127,9 @@
   },
   {
     "eventType": "COMPLETE",
-    "eventTime": "2026-11-28T18:53:19.264644+00:00",
+    "eventTime": "2026-11-30T14:25:56.994467+00:00",
     "run": {
-      "runId": "24eeadda-e57d-4067-9ecb-fa3d69ecca70",
+      "runId": "5c528aa7-0b2a-4fb5-b63f-6e1c3026f706",
       "facets": {}
     },
     "job": {
@@ -1140,17 +1140,12 @@
     "inputs": [
       {
         "namespace": "cforge.dataops",
-        "name": "raw_nw_orders",
+        "name": "olist_deliveries",
         "facets": {}
       },
       {
         "namespace": "cforge.dataops",
         "name": "stg_orders",
-        "facets": {}
-      },
-      {
-        "namespace": "cforge.dataops",
-        "name": "olist_deliveries",
         "facets": {}
       },
       {
@@ -1161,6 +1156,11 @@
       {
         "namespace": "cforge.dataops",
         "name": "northwind_deliveries",
+        "facets": {}
+      },
+      {
+        "namespace": "cforge.dataops",
+        "name": "raw_nw_orders",
         "facets": {}
       }
     ],
@@ -1177,11 +1177,6 @@
                 "inputFields": [
                   {
                     "namespace": "cforge.dataops",
-                    "name": "raw_nw_orders",
-                    "field": "order_id"
-                  },
-                  {
-                    "namespace": "cforge.dataops",
                     "name": "stg_orders",
                     "field": "order_id"
                   },
@@ -1189,6 +1184,11 @@
                     "namespace": "cforge.dataops",
                     "name": "combined_union",
                     "field": "0"
+                  },
+                  {
+                    "namespace": "cforge.dataops",
+                    "name": "raw_nw_orders",
+                    "field": "order_id"
                   }
                 ],
                 "transformationDescription": "event_id",
@@ -1219,17 +1219,17 @@
                 "inputFields": [
                   {
                     "namespace": "cforge.dataops",
+                    "name": "northwind_deliveries",
+                    "field": "platform_source"
+                  },
+                  {
+                    "namespace": "cforge.dataops",
                     "name": "combined_union",
                     "field": "2"
                   },
                   {
                     "namespace": "cforge.dataops",
                     "name": "olist_deliveries",
-                    "field": "platform_source"
-                  },
-                  {
-                    "namespace": "cforge.dataops",
-                    "name": "northwind_deliveries",
                     "field": "platform_source"
                   }
                 ],
@@ -1240,13 +1240,13 @@
                 "inputFields": [
                   {
                     "namespace": "cforge.dataops",
-                    "name": "raw_nw_orders",
-                    "field": "order_date"
+                    "name": "combined_union",
+                    "field": "3"
                   },
                   {
                     "namespace": "cforge.dataops",
-                    "name": "combined_union",
-                    "field": "3"
+                    "name": "raw_nw_orders",
+                    "field": "order_date"
                   },
                   {
                     "namespace": "cforge.dataops",
@@ -1282,8 +1282,8 @@
                 "inputFields": [
                   {
                     "namespace": "cforge.dataops",
-                    "name": "stg_orders",
-                    "field": "purchase_timestamp"
+                    "name": "raw_nw_orders",
+                    "field": "customer_id"
                   },
                   {
                     "namespace": "cforge.dataops",
@@ -1302,8 +1302,8 @@
                   },
                   {
                     "namespace": "cforge.dataops",
-                    "name": "raw_nw_orders",
-                    "field": "customer_id"
+                    "name": "stg_orders",
+                    "field": "purchase_timestamp"
                   }
                 ],
                 "transformationDescription": "customer_seq_num",
@@ -1313,13 +1313,8 @@
                 "inputFields": [
                   {
                     "namespace": "cforge.dataops",
-                    "name": "olist_deliveries",
+                    "name": "northwind_deliveries",
                     "field": "platform_source"
-                  },
-                  {
-                    "namespace": "cforge.dataops",
-                    "name": "stg_orders",
-                    "field": "purchase_timestamp"
                   },
                   {
                     "namespace": "cforge.dataops",
@@ -1338,8 +1333,13 @@
                   },
                   {
                     "namespace": "cforge.dataops",
-                    "name": "northwind_deliveries",
+                    "name": "olist_deliveries",
                     "field": "platform_source"
+                  },
+                  {
+                    "namespace": "cforge.dataops",
+                    "name": "stg_orders",
+                    "field": "purchase_timestamp"
                   }
                 ],
                 "transformationDescription": "DENSE_RANK() OVER (PARTITION BY platform_source ORDER BY event_timestamp DESC) AS recency_dense_rank",
@@ -1354,9 +1354,9 @@
   },
   {
     "eventType": "COMPLETE",
-    "eventTime": "2026-11-28T18:53:19.264656+00:00",
+    "eventTime": "2026-11-30T14:25:56.994485+00:00",
     "run": {
-      "runId": "a6238286-13a5-467c-92a2-17e81becd776",
+      "runId": "29d6dffd-6c92-4e7f-893d-1cd039aa330d",
       "facets": {}
     },
     "job": {
@@ -1444,9 +1444,9 @@
   },
   {
     "eventType": "COMPLETE",
-    "eventTime": "2026-11-28T18:53:19.264663+00:00",
+    "eventTime": "2026-11-30T14:25:56.994494+00:00",
     "run": {
-      "runId": "f70d2b81-c457-4bc1-90df-0e4fd780ac69",
+      "runId": "bc81465b-58fe-4894-b654-1eb1c2a82d94",
       "facets": {}
     },
     "job": {
@@ -1567,9 +1567,9 @@
   },
   {
     "eventType": "COMPLETE",
-    "eventTime": "2026-11-28T18:53:19.264672+00:00",
+    "eventTime": "2026-11-30T14:25:56.994505+00:00",
     "run": {
-      "runId": "1e934306-7120-43dd-a8c3-a2cd2b9c4793",
+      "runId": "e90612e3-932f-4b17-b64a-01090c7cc667",
       "facets": {}
     },
     "job": {
@@ -1679,9 +1679,9 @@
   },
   {
     "eventType": "COMPLETE",
-    "eventTime": "2026-11-28T18:53:19.264680+00:00",
+    "eventTime": "2026-11-30T14:25:56.994515+00:00",
     "run": {
-      "runId": "49e2ae0c-087f-492d-a819-33041dda38d0",
+      "runId": "d9e9de7e-dd4b-470a-bfcd-dea7355f0e1d",
       "facets": {}
     },
     "job": {
@@ -1769,9 +1769,9 @@
   },
   {
     "eventType": "COMPLETE",
-    "eventTime": "2026-11-28T18:53:19.264687+00:00",
+    "eventTime": "2026-11-30T14:25:56.994526+00:00",
     "run": {
-      "runId": "99341908-32fe-448d-9f6c-c6a3dbee6952",
+      "runId": "8752fdee-4524-4adb-963f-5f0909b836f0",
       "facets": {}
     },
     "job": {
@@ -1782,12 +1782,12 @@
     "inputs": [
       {
         "namespace": "cforge.dataops",
-        "name": "raw_olist_products",
+        "name": "raw_olist_category_translation",
         "facets": {}
       },
       {
         "namespace": "cforge.dataops",
-        "name": "raw_olist_category_translation",
+        "name": "raw_olist_products",
         "facets": {}
       }
     ],
@@ -1826,13 +1826,13 @@
                 "inputFields": [
                   {
                     "namespace": "cforge.dataops",
-                    "name": "raw_olist_products",
-                    "field": "product_category_name"
+                    "name": "raw_olist_category_translation",
+                    "field": "product_category_name_english"
                   },
                   {
                     "namespace": "cforge.dataops",
-                    "name": "raw_olist_category_translation",
-                    "field": "product_category_name_english"
+                    "name": "raw_olist_products",
+                    "field": "product_category_name"
                   }
                 ],
                 "transformationDescription": "COALESCE(t.product_category_name_english, p.product_category_name, 'unspecified') AS category_english",
@@ -1920,12 +1920,12 @@
                   {
                     "namespace": "cforge.dataops",
                     "name": "raw_olist_products",
-                    "field": "product_length_cm"
+                    "field": "product_width_cm"
                   },
                   {
                     "namespace": "cforge.dataops",
                     "name": "raw_olist_products",
-                    "field": "product_width_cm"
+                    "field": "product_length_cm"
                   },
                   {
                     "namespace": "cforge.dataops",
@@ -1945,9 +1945,9 @@
   },
   {
     "eventType": "COMPLETE",
-    "eventTime": "2026-11-28T18:53:19.264696+00:00",
+    "eventTime": "2026-11-30T14:25:56.994540+00:00",
     "run": {
-      "runId": "8c8efe3a-7752-4b6f-981e-2af7176bf6a8",
+      "runId": "fd347082-a192-471e-ab2e-c127a887f21e",
       "facets": {}
     },
     "job": {
@@ -2057,9 +2057,9 @@
   },
   {
     "eventType": "COMPLETE",
-    "eventTime": "2026-11-28T18:53:19.264704+00:00",
+    "eventTime": "2026-11-30T14:25:56.994550+00:00",
     "run": {
-      "runId": "adb75fc8-ab81-439d-8283-c41ec4ab7092",
+      "runId": "9359c047-c511-42c3-a83a-aae65fceec61",
       "facets": {}
     },
     "job": {

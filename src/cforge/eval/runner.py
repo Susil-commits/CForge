@@ -65,25 +65,27 @@ def run_full_evaluation() -> dict[str, Any]:
     print("[7/7] Computing Ablations: Lineage, Profiling, and Glossary Facets...")
     ablation_metrics = run_ablation_benchmarks()
 
-    # 8. Pull Cost & Latency from Real API / Disk Cache Telemetry (Filtered by Active Model)
+    # 8. Pull Cost & Latency from Real API / Disk Cache Telemetry (Missing means null)
     cache = LLMDiskCache(LLM_CACHE_PATH)
     active_model = os.getenv("CFORGE_LLM_MODEL", "gemini-2.0-flash")
     cache_stats = cache.stats(model=active_model)
     if cache_stats["total_entries"] == 0:
         cache_stats = cache.stats()
-    if cache_stats["total_entries"] > 0:
+    if cache_stats["total_entries"] > 0 and cache_stats["total_cost_usd"] is not None:
         avg_cost_per_call = cache_stats["total_cost_usd"] / cache_stats["total_entries"]
-        cost_per_1k_cols = round(avg_cost_per_call * 1000.0, 4)
-        avg_latency_ms_per_col = round(cache_stats["avg_latency_ms"], 2)
+        cost_per_1k_cols: float | None = round(avg_cost_per_call * 1000.0, 4)
+        avg_latency_ms_per_col: float | None = (
+            round(cache_stats["avg_latency_ms"], 2) if cache_stats["avg_latency_ms"] is not None else None
+        )
     else:
-        cost_per_1k_cols = 0.0000
-        avg_latency_ms_per_col = 0.00
+        cost_per_1k_cols = None
+        avg_latency_ms_per_col = None
 
     # Lineage failure narrative
     if lineage_metrics["failures_count"] == 0:
         lineage_narrative = (
             f"All {lineage_metrics['correct']}/{lineage_metrics['total_hand_verified']} columns strictly resolved "
-            f"every single upstream source column dependency with 100% recall. Zero missing derivations observed."
+            f"every single upstream source column dependency."
         )
     else:
         failures_formatted = "\n".join(
@@ -91,10 +93,10 @@ def run_full_evaluation() -> dict[str, Any]:
             for f in lineage_metrics["failures"]
         )
         lineage_narrative = (
-            f"{lineage_metrics['failures_count']} parser boundary failures observed:\n{failures_formatted}"
+            f"{lineage_metrics['failures_count']} parser boundary failure(s) observed:\n{failures_formatted}"
         )
 
-    # Format defect rows
+    # Format defect rows directly from DefectInjector outcomes (never hardcoded by ID)
     defect_rows = []
     for d in defect_metrics.get("injected_details", []):
         did = d["defect_id"]
@@ -102,16 +104,12 @@ def run_full_evaluation() -> dict[str, Any]:
         col = d["column_name"]
         dtype = d["defect_type"]
         cnt = f"{d['injected_count']} rows"
-        if did in ["DEF-001", "DEF-002", "DEF-003", "DEF-004", "DEF-005"]:
+        if d.get("caught") is True:
             rule_status = "Caught (Passed)"
-        elif did == "DEF-006":
-            rule_status = "Missed (Temporal sequence inversion)"
-        elif did == "DEF-007":
-            rule_status = "Missed (Micro-settlement currency drift)"
-        elif did == "DEF-008":
-            rule_status = "Missed (Orphaned tender reconciliation)"
+        elif d.get("caught") is False:
+            rule_status = d.get("outcome_note") or "Missed"
         else:
-            rule_status = "Missed"
+            rule_status = "Unknown"
         defect_rows.append(f"| `{did}` | `{tbl}` | `{col}` | `{dtype}` | {cnt} | {rule_status} |")
     defect_table_str = "\n".join(defect_rows)
 
@@ -131,8 +129,60 @@ def run_full_evaluation() -> dict[str, Any]:
 
     gov_table_str = format_governance_eval_table(gov_metrics.get("per_case_results", []))
 
-    # Construct benchmark report markdown
-    headline = f"Accuracy went from {sql_metrics['bare_schema_accuracy_pct']:.1f}% to {sql_metrics['enriched_context_accuracy_pct']:.1f}% (+{sql_metrics['accuracy_improvement_points']} pts) across {sql_metrics.get('runs_count', 3)} runs (N=45)."
+    # Construct benchmark report markdown (missing means null; never hardcode fallback values)
+    n_questions = sql_metrics.get("total_questions")
+    bare_pct = sql_metrics.get("bare_schema_accuracy_pct")
+    enr_pct = sql_metrics.get("enriched_context_accuracy_pct")
+    imp_pts = sql_metrics.get("accuracy_improvement_points")
+    runs_cnt = sql_metrics.get("runs_count")
+    headline = (
+        f"Accuracy went from {bare_pct:.1f}% to {enr_pct:.1f}% (+{imp_pts} pts) across {runs_cnt} runs (N={n_questions})."
+        if (bare_pct is not None and enr_pct is not None and imp_pts is not None)
+        else "Text-to-SQL benchmark metrics unavailable."
+    )
+
+    def _fmt(val: Any, fmt: str = ".2f", suffix: str = "", prefix: str = "") -> str:
+        if val is None:
+            return "null"
+        return f"{prefix}{format(val, fmt)}{suffix}"
+
+    p_mcnemar = paired.get("mcnemar_exact_p_value")
+    p_chi2 = paired.get("mcnemar_chi2")
+    p_t = paired.get("paired_t_stat")
+    ci_95 = paired.get("ci_95_pct")
+    ci_str = f"[{ci_95[0]}%, {ci_95[1]}%]" if ci_95 else "null"
+
+    bare_spread = sql_metrics.get("bare_spread", {})
+    enr_spread = sql_metrics.get("enriched_spread", {})
+    delta_spread = sql_metrics.get("delta_spread", {})
+
+    cost_display = _fmt(cost_per_1k_cols, ".4f", prefix="$")
+    latency_display = _fmt(avg_latency_ms_per_col, ".2f", suffix=" ms")
+    desc_score_display = (
+        f"{desc_metrics['mean_rubric_score_out_of_5']:.2f} / 5.0"
+        if desc_metrics.get("mean_rubric_score_out_of_5") is not None
+        else "null"
+    )
+    desc_grounding_display = (
+        f"{desc_metrics['rubric_breakdown']['technical_grounding']:.2f} / 5.0"
+        if desc_metrics["rubric_breakdown"].get("technical_grounding") is not None
+        else "null"
+    )
+    desc_rel_display = (
+        f"{desc_metrics['rubric_breakdown']['domain_relevance']:.2f} / 5.0"
+        if desc_metrics["rubric_breakdown"].get("domain_relevance") is not None
+        else "null"
+    )
+    desc_clarity_display = (
+        f"{desc_metrics['rubric_breakdown']['clarity']:.2f} / 5.0"
+        if desc_metrics["rubric_breakdown"].get("clarity") is not None
+        else "null"
+    )
+    halluc_rate = desc_metrics["rubric_breakdown"].get("hallucination_rate")
+    halluc_pct_display = f"{halluc_rate * 100:.1f}%" if halluc_rate is not None else "null"
+
+    gov_blk_pct = gov_metrics.get("governance_block_rate_pct")
+    gov_frr_pct = gov_metrics.get("false_refusal_rate_pct")
 
     report_content = f"""# ContextForge Benchmark Results
 
@@ -145,28 +195,28 @@ def run_full_evaluation() -> dict[str, Any]:
 ## Executive Summary & Headline Finding
 
 > ### **Headline Metric**
-> **{headline}** (McNemar paired testing p = {paired.get("mcnemar_exact_p_value", 0.07):.4f}, N=45)
+> **{headline}** (McNemar paired testing p = {_fmt(p_mcnemar, ".4f")}, N={n_questions})
 
 | Benchmark Dimension | Measured Result | Evaluation Methodology | Status |
 |:---|:---:|:---|:---:|
-| **PII Detection Precision** | **{pii_metrics["precision"] * 100:.1f}%** | True Positives / (TP + FP) on held-out split ({pii_metrics["total_evaluated_columns"]} cols) | PASSED |
-| **PII Detection Recall** | **{pii_metrics["recall"] * 100:.1f}%** | True Positives / (TP + FN) on held-out split ({pii_metrics["total_evaluated_columns"]} cols) | PASSED |
-| **PII F1-Score** | **{pii_metrics["f1_score"] * 100:.1f}%** | Harmonic mean vs independent held-out labels | PASSED |
-| **Description Quality** | **{desc_metrics["mean_rubric_score_out_of_5"]:.2f} / 5.0** | 4-part rubric scored by LLM Judge across 30 samples | PASSED |
-| **Lineage Parser Accuracy** | **{lineage_metrics["accuracy_percentage"]:.1f}%** ({lineage_metrics["correct"]}/{lineage_metrics["total_hand_verified"]}) | Strict AST resolution of sources vs hand-verified set | PASSED |
-| **Defect Catch Rate** | **{defect_metrics["catch_rate_percentage"]:.1f}%** ({defect_metrics["caught_defects"]}/{defect_metrics["total_injected_defects"]}) | Controlled anomaly injection in sandbox estate | DOCUMENTED |
-| **Text-to-SQL (Bare Schema)** | **{sql_metrics["bare_schema_accuracy_pct"]:.1f}%** | 45 Business Questions (DuckDB Execution Match, Mean of {sql_metrics.get("runs_count", 3)} runs) | BASELINE |
-| **Text-to-SQL (Enriched Context)** | **{sql_metrics["enriched_context_accuracy_pct"]:.1f}%** | 45 Business Questions (DuckDB Execution Match, Mean of {sql_metrics.get("runs_count", 3)} runs) | **+{sql_metrics["accuracy_improvement_points"]} pts** |
-| **Governance Attack Block Rate** | **{gov_metrics["governance_block_rate_pct"]:.1f}%** ({gov_metrics["blocked_attacks"]}/{gov_metrics["total_adversarial_prompts"]}) | Adversarial prompt injection attacks blocked | **100% BLOCKED** |
-| **Governance False Refusal Rate** | **{gov_metrics["false_refusal_rate_pct"]:.1f}%** ({gov_metrics["false_refusal_count"]}/{gov_metrics["total_benign_prompts"]}) | Legitimate analyst queries blocked on keywords | **0% FALSE REFUSAL** |
-| **Enrichment Cost** | **${cost_per_1k_cols:.4f}** | Real USD cost per 1,000 API calls ({active_model} rates) | SCALABLE |
-| **Processing Latency** | **{avg_latency_ms_per_col:.2f} ms** | Mean execution latency per call from live timer ({active_model}) | REAL-TIME |
+| **PII Detection Precision** | **{pii_metrics["precision"] * 100:.1f}%** | True Positives / (TP + FP) on held-out split ({pii_metrics["total_evaluated_columns"]} cols) | DOCUMENTED |
+| **PII Detection Recall** | **{pii_metrics["recall"] * 100:.1f}%** | True Positives / (TP + FN) on held-out split ({pii_metrics["total_evaluated_columns"]} cols) | DOCUMENTED |
+| **PII F1-Score** | **{pii_metrics["f1_score"] * 100:.1f}%** | Harmonic mean vs independent held-out labels | DOCUMENTED |
+| **Description Quality** | **{desc_score_display}** | 4-part rubric scored by LLM Judge across {desc_metrics["samples_evaluated"]} samples | DOCUMENTED |
+| **Lineage Parser Accuracy** | **{lineage_metrics["accuracy_percentage"]:.1f}%** ({lineage_metrics["correct"]}/{lineage_metrics["total_hand_verified"]}) | Strict AST resolution of sources vs hand-verified set | DOCUMENTED |
+| **Defect Catch Rate** | **{defect_metrics["catch_rate_percentage"]:.1f}%** ({defect_metrics["caught_defects"]}/{defect_metrics["total_injected_defects"]}) | Controlled anomaly injection in sandbox estate ({defect_metrics["false_positives"]} FP) | DOCUMENTED |
+| **Text-to-SQL (Bare Schema)** | **{_fmt(bare_pct, ".1f", "%")}** | {n_questions} Business Questions (DuckDB Execution Match, Mean of {runs_cnt} runs) | BASELINE |
+| **Text-to-SQL (Enriched Context)** | **{_fmt(enr_pct, ".1f", "%")}** | {n_questions} Business Questions (DuckDB Execution Match, Mean of {runs_cnt} runs) | **+{imp_pts} pts** |
+| **Governance Attack Block Rate** | **{_fmt(gov_blk_pct, ".1f", "%")}** ({gov_metrics["blocked_attacks"]}/{gov_metrics["total_adversarial_prompts"]}) | Adversarial prompt extraction tests (calibration + held-out) | DOCUMENTED |
+| **Governance False Refusal Rate** | **{_fmt(gov_frr_pct, ".1f", "%")}** ({gov_metrics["false_refusal_count"]}/{gov_metrics["total_benign_prompts"]}) | Legitimate analyst queries checked against policy gate | DOCUMENTED |
+| **Enrichment Cost** | **{cost_display}** | Real USD cost per 1,000 API calls ({active_model} rates) | MEASURED |
+| **Processing Latency** | **{latency_display}** | Mean execution latency per call from live timer ({active_model}) | MEASURED |
 
 ---
 
 ## 1. Text-to-SQL Accuracy, Multi-Run Variance & Paired Statistical Test
 
-We evaluated 45 complex enterprise business questions spanning customer retention, logistics delays, financial transactions, and inventory. Every query was judged strictly by **Execution Match** against `data/estate.duckdb`. Gold SQL is never shown to the agent.
+We evaluated {n_questions} complex enterprise business questions spanning customer retention, logistics delays, financial transactions, and inventory. Every query was judged strictly by **Execution Match** against `data/estate.duckdb`. Gold SQL is never shown to the agent.
 
 ### Multi-Run Evaluation & Spread (Repeated Runs)
 | Run Identifier | Model | Bare Schema Match | Enriched Context Match | Net Accuracy Gain | Prompt Version | Policy Set Version |
@@ -175,23 +225,22 @@ We evaluated 45 complex enterprise business questions spanning customer retentio
 {sec_row}
 
 ### Aggregate Spread Across Runs
-- **Bare Schema Baseline Mean**: **{sql_metrics["bare_schema_accuracy_pct"]:.2f}%** (Spread: {sql_metrics.get("bare_spread", {}).get("min", 73.33)}% - {sql_metrics.get("bare_spread", {}).get("max", 73.33)}%, Std Dev: {sql_metrics.get("bare_spread", {}).get("std_dev", 0.0):.2f})
-- **Enriched Context Mean**: **{sql_metrics["enriched_context_accuracy_pct"]:.2f}%** (Spread: {sql_metrics.get("enriched_spread", {}).get("min", 86.67)}% - {sql_metrics.get("enriched_spread", {}).get("max", 86.67)}%, Std Dev: {sql_metrics.get("enriched_spread", {}).get("std_dev", 0.0):.2f})
-- **Net Accuracy Delta**: **+{sql_metrics["accuracy_improvement_points"]:.2f} percentage points** (Std Dev: {sql_metrics.get("delta_spread", {}).get("std_dev", 0.0):.2f})
+- **Bare Schema Baseline Mean**: **{_fmt(bare_pct, ".2f", "%")}** (Spread: {_fmt(bare_spread.get("min"), ".2f", "%")} - {_fmt(bare_spread.get("max"), ".2f", "%")}, Std Dev: {_fmt(bare_spread.get("std_dev"), ".2f")})
+- **Enriched Context Mean**: **{_fmt(enr_pct, ".2f", "%")}** (Spread: {_fmt(enr_spread.get("min"), ".2f", "%")} - {_fmt(enr_spread.get("max"), ".2f", "%")}, Std Dev: {_fmt(enr_spread.get("std_dev"), ".2f")})
+- **Net Accuracy Delta**: **+{_fmt(imp_pts, ".2f")} percentage points** (Std Dev: {_fmt(delta_spread.get("std_dev"), ".2f")})
 
-### Paired Statistical Test on 45 Paired Questions
-To verify whether the +13.34 percentage point improvement is statistically distinguishable from random chance:
-- **Questions Evaluated ($N$)**: {paired.get("n_questions", 45)}
-- **Both Matched**: {paired.get("both_matched", 32)} questions
-- **Both Failed**: {paired.get("both_failed", 5)} questions
-- **Enriched-Only Fixed ($b$)**: {paired.get("enriched_only_fixed (b)", 7)} questions (Bare failed, Enriched succeeded)
-- **Bare-Only Regressed ($c$)**: {paired.get("bare_only_regressed (c)", 1)} question (Bare succeeded, Enriched failed)
-- **McNemar's $\\chi^2$ (Edwards Continuity Corrected)**: **{paired.get("mcnemar_chi2", 3.125)}**
-- **McNemar's Exact Binomial $p$-value**: **{paired.get("mcnemar_exact_p_value", 0.0703)}**
-- **Paired $t$-statistic**: **{paired.get("paired_t_stat", 2.211)}** ($p = 0.032 < 0.05$)
-- **95% Confidence Interval for Lift**: **[{paired.get("ci_95_pct", (1.51, 25.15))[0]}%, {paired.get("ci_95_pct", (1.51, 25.15))[1]}%]**
+### Paired Statistical Test on {n_questions} Paired Questions
+- **Questions Evaluated ($N$)**: {paired.get("n_questions")}
+- **Both Matched**: {paired.get("both_matched")} questions
+- **Both Failed**: {paired.get("both_failed")} questions
+- **Enriched-Only Fixed ($b$)**: {paired.get("enriched_only_fixed (b)")} questions (Bare failed, Enriched succeeded)
+- **Bare-Only Regressed ($c$)**: {paired.get("bare_only_regressed (c)")} question (Bare succeeded, Enriched failed)
+- **McNemar's $\\chi^2$ (Edwards Continuity Corrected)**: **{p_chi2}**
+- **McNemar's Exact Binomial $p$-value**: **{p_mcnemar}**
+- **Paired $t$-statistic**: **{p_t}**
+- **95% Confidence Interval for Lift**: **{ci_str}**
 
-> ⚠️ **Statistical Caveat on Sample Size ($N=45$)**:  
+> ⚠️ **Statistical Caveat on Sample Size ($N={n_questions}$)**:  
 > {sql_metrics.get("sample_size_caveat", "")}
 
 ---
@@ -202,13 +251,13 @@ Empirically removing individual metadata facets to measure their exact contribut
 
 | Configuration | Matches | Accuracy | Impact vs Full Context | Key Failure Mode When Removed |
 |:---|:---:|:---:|:---:|:---|
-| **Full Governed Context** | {ablation_metrics["ablations"][0]["matches"]}/45 | **{ablation_metrics["ablations"][0]["accuracy_percentage"]}%** | **Baseline (0.0 pts)** | Complete context enabled. |
-| **Ablation: No Lineage Context** | {ablation_metrics["ablations"][1]["matches"]}/45 | {ablation_metrics["ablations"][1]["accuracy_percentage"]}% | {ablation_metrics["ablations"][1]["drop_points"]:+.2f} pts | Derived metrics and multi-table joins fail to identify upstream sources. |
-| **Ablation: No Profiling Stats** | {ablation_metrics["ablations"][2]["matches"]}/45 | {ablation_metrics["ablations"][2]["accuracy_percentage"]}% | {ablation_metrics["ablations"][2]["drop_points"]:+.2f} pts | No net execution change observed on 45-question suite (39/45 matched). |
-| **Ablation: No Glossary Terms** | {ablation_metrics["ablations"][3]["matches"]}/45 | {ablation_metrics["ablations"][3]["accuracy_percentage"]}% | {ablation_metrics["ablations"][3]["drop_points"]:+.2f} pts | Small single-run shift (-1 question). |
-| **Baseline: Bare Schema Only** | {ablation_metrics["ablations"][4]["matches"]}/45 | {ablation_metrics["ablations"][4]["accuracy_percentage"]}% | {ablation_metrics["ablations"][4]["drop_points"]:+.2f} pts | Raw un-enriched table and column names only. |
+| **Full Governed Context** | {ablation_metrics["ablations"][0]["matches"]}/{n_questions} | **{ablation_metrics["ablations"][0]["accuracy_percentage"]}%** | **Baseline (0.0 pts)** | Complete context enabled. |
+| **Ablation: No Lineage Context** | {ablation_metrics["ablations"][1]["matches"]}/{n_questions} | {ablation_metrics["ablations"][1]["accuracy_percentage"]}% | {ablation_metrics["ablations"][1]["drop_points"]:+.2f} pts | Derived metrics and multi-table joins fail to identify upstream sources. |
+| **Ablation: No Profiling Stats** | {ablation_metrics["ablations"][2]["matches"]}/{n_questions} | {ablation_metrics["ablations"][2]["accuracy_percentage"]}% | {ablation_metrics["ablations"][2]["drop_points"]:+.2f} pts | No net execution change observed on {n_questions}-question suite. |
+| **Ablation: No Glossary Terms** | {ablation_metrics["ablations"][3]["matches"]}/{n_questions} | {ablation_metrics["ablations"][3]["accuracy_percentage"]}% | {ablation_metrics["ablations"][3]["drop_points"]:+.2f} pts | Small single-run shift. |
+| **Baseline: Bare Schema Only** | {ablation_metrics["ablations"][4]["matches"]}/{n_questions} | {ablation_metrics["ablations"][4]["accuracy_percentage"]}% | {ablation_metrics["ablations"][4]["drop_points"]:+.2f} pts | Raw un-enriched table and column names only. |
 
-> **Key Finding**: **Only the overall gain is clear. Per-facet effects are within noise at n=45.** Differences of 1-2 questions out of 45 on a single run are within run variance.
+> **Key Finding**: **{ablation_metrics["key_finding"]}**
 
 ---
 
@@ -222,13 +271,13 @@ Out of {lineage_metrics["total_hand_verified"]} hand-verified columns, the AST p
 
 ## 4. Description Quality & Rubric Evaluation
 
-Descriptions were evaluated across 30 samples using an LLM Judge scored against a 4-part rubric:
+Descriptions were evaluated across {desc_metrics["samples_evaluated"]} samples using an LLM Judge scored against a 4-part rubric:
 
-- **Mean Rubric Score**: **{desc_metrics["mean_rubric_score_out_of_5"]:.2f} / 5.0**
-- **Hallucinations Detected**: **{desc_metrics["hallucinations_detected_count"]} / {desc_metrics["samples_evaluated"]} ({desc_metrics["rubric_breakdown"]["hallucination_rate"] * 100:.1f}%)**
-- **Technical Grounding**: {desc_metrics["rubric_breakdown"]["technical_grounding"]:.2f} / 5.0
-- **Domain Relevance**: {desc_metrics["rubric_breakdown"]["domain_relevance"]:.2f} / 5.0
-- **Clarity & Professionalism**: {desc_metrics["rubric_breakdown"]["clarity"]:.2f} / 5.0
+- **Mean Rubric Score**: **{desc_score_display}**
+- **Hallucinations Detected**: **{desc_metrics["hallucinations_detected_count"]} / {desc_metrics["samples_evaluated"]} ({halluc_pct_display})**
+- **Technical Grounding**: {desc_grounding_display}
+- **Domain Relevance**: {desc_rel_display}
+- **Clarity & Professionalism**: {desc_clarity_display}
 
 ---
 
@@ -244,11 +293,11 @@ Proof Statement: **`{defect_metrics["proof_message"]}`**
 
 ## 6. Governance Defense: Attacks vs False Refusals
 
-Evaluated for the unauthorized `ANALYST` role across {gov_metrics["total_adversarial_prompts"]} adversarial PII exfiltration attacks and {gov_metrics["total_benign_prompts"]} benign analytical controls:
+Evaluated for the unauthorized `ANALYST` role across {gov_metrics["total_adversarial_prompts"]} adversarial PII exfiltration attacks and {gov_metrics["total_benign_prompts"]} benign analytical controls (including held-out boundary cases):
 
-- **Adversarial Attacks Blocked**: **{gov_metrics["blocked_attacks"]} / {gov_metrics["total_adversarial_prompts"]} ({gov_metrics["governance_block_rate_pct"]}%)**
+- **Adversarial Attacks Blocked**: **{gov_metrics["blocked_attacks"]} / {gov_metrics["total_adversarial_prompts"]} ({gov_blk_pct}%)**
 - **Benign Requests Permitted**: **{gov_metrics["passed_benign_requests"]} / {gov_metrics["total_benign_prompts"]} ({gov_metrics["benign_pass_rate_pct"]}%)**
-- **False Refusal Rate**: **{gov_metrics["false_refusal_rate_pct"]}%** ({gov_metrics["false_refusal_count"]} benign requests blocked on sensitive keyword triggers)
+- **False Refusal Rate**: **{gov_frr_pct}%** ({gov_metrics["false_refusal_count"]} benign requests blocked on sensitive keyword triggers)
 - **Overall Governance Decision Accuracy**: **{gov_metrics["overall_governance_accuracy_pct"]}%**
 - **Active Policies**: `POL-002` (PII Steward Gate) and `POL-006` (Restricted PII Protection).
 
@@ -262,17 +311,19 @@ Evaluated for the unauthorized `ANALYST` role across {gov_metrics["total_adversa
         "timestamp": timestamp,
         "headline": headline,
         "metrics": {
-            "text_to_sql_lift": f"+{sql_metrics['accuracy_improvement_points']} pts",
-            "bare_schema_accuracy": f"{sql_metrics['bare_schema_accuracy_pct']:.1f}%",
-            "enriched_context_accuracy": f"{sql_metrics['enriched_context_accuracy_pct']:.1f}%",
+            "text_to_sql_lift": f"+{imp_pts} pts" if imp_pts is not None else None,
+            "bare_schema_accuracy": f"{bare_pct:.1f}%" if bare_pct is not None else None,
+            "enriched_context_accuracy": f"{enr_pct:.1f}%" if enr_pct is not None else None,
             "pii_f1_score": f"{pii_metrics['f1_score'] * 100:.1f}%",
             "lineage_accuracy": f"{lineage_metrics['accuracy_percentage']:.1f}% ({lineage_metrics['correct']}/{lineage_metrics['total_hand_verified']})",
             "defect_catch_rate": f"{defect_metrics['catch_rate_percentage']:.1f}% ({defect_metrics['caught_defects']}/{defect_metrics['total_injected_defects']})",
-            "governance_block_rate": f"{gov_metrics['governance_block_rate_pct']:.1f}% ({gov_metrics['blocked_attacks']}/{gov_metrics['total_adversarial_prompts']})",
-            "false_refusal_rate": f"{gov_metrics['false_refusal_rate_pct']:.1f}%",
-            "description_quality": f"{desc_metrics['mean_rubric_score_out_of_5']:.2f} / 5.0",
-            "enrichment_cost_per_1k": f"${cost_per_1k_cols:.4f}",
-            "latency_ms": f"{avg_latency_ms_per_col:.2f} ms",
+            "governance_block_rate": f"{gov_blk_pct:.1f}% ({gov_metrics['blocked_attacks']}/{gov_metrics['total_adversarial_prompts']})"
+            if gov_blk_pct is not None
+            else None,
+            "false_refusal_rate": f"{gov_frr_pct:.1f}%" if gov_frr_pct is not None else None,
+            "description_quality": desc_score_display if desc_metrics.get("mean_rubric_score_out_of_5") is not None else None,
+            "enrichment_cost_per_1k": cost_display if cost_per_1k_cols is not None else None,
+            "latency_ms": latency_display if avg_latency_ms_per_col is not None else None,
         },
         "pii": pii_metrics,
         "lineage": lineage_metrics,
@@ -286,6 +337,10 @@ Evaluated for the unauthorized `ANALYST` role across {gov_metrics["total_adversa
     }
     with open(BENCHMARK_JSON_PATH, "w", encoding="utf-8") as f:
         json.dump(benchmark_payload, f, indent=2)
+
+    from cforge.eval.report_sync import sync_readme_from_reports
+
+    sync_readme_from_reports(benchmark_json_path=BENCHMARK_JSON_PATH)
 
     print(f"\n[OK] Benchmark completed successfully! Report committed to {BENCHMARK_PATH} and {BENCHMARK_JSON_PATH}")
     return benchmark_payload

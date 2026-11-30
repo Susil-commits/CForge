@@ -17,7 +17,7 @@ class PropagatedTag:
         target_column: str,
         tag_name: str,
         tag_value: str,
-        confidence: float,
+        confidence: float | None,
         hop_count: int,
         reason_chain: list[str],
     ):
@@ -36,7 +36,7 @@ class PropagatedTag:
             "column_name": self.target_column,
             "tag_name": self.tag_name,
             "tag_value": self.tag_value,
-            "confidence": round(self.confidence, 3),
+            "confidence": round(self.confidence, 3) if self.confidence is not None else None,
             "hop_count": self.hop_count,
             "reason_chain": " -> ".join(self.reason_chain),
             "reason_steps": self.reason_chain,
@@ -63,7 +63,7 @@ class LineagePropagator:
         initial_column: str,
         tag_name: str = "PII",
         tag_value: str = "CONFIDENTIAL",
-        initial_confidence: float = 1.0,
+        initial_confidence: float | None = None,
         max_hops: int = 6,
     ) -> list[PropagatedTag]:
         """Trace tag downstream along column-level lineage graph."""
@@ -86,9 +86,12 @@ class LineagePropagator:
             for edge in outgoing:
                 target_key = f"{edge.target_table}.{edge.target_column}"
 
-                # Confidence adjustment based on transformation
-                factor = 0.98 if edge.transformation_type == "DIRECT_COPY" else 0.90
-                next_conf = curr_conf * factor
+                # Confidence adjustment based on transformation (missing stays null)
+                if curr_conf is not None:
+                    factor = 0.98 if edge.transformation_type == "DIRECT_COPY" else 0.90
+                    next_conf: float | None = curr_conf * factor
+                else:
+                    next_conf = None
                 next_hops = hops + 1
                 next_chain = list(chain) + [f"{target_key} ({edge.transformation_type})"]
 

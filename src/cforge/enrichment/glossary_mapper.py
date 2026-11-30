@@ -1,6 +1,7 @@
-"""Glossary Mapper Agent: Maps columns to standard enterprise business terms.
+"""Glossary Mapper Pipeline & LLM Agent: Maps columns to standard enterprise business terms.
 
-Provides both an LLM-powered agent with schema validation and a heuristic baseline agent.
+Provides both an LLM-powered agent (where an LLM decides) with schema validation
+and a deterministic rule-based heuristic pipeline.
 """
 
 from pydantic import BaseModel, Field
@@ -14,7 +15,7 @@ class GlossaryMappingResult(BaseModel):
     domain: str = Field(description="Business subject area domain.")
     definition: str = Field(description="Standardized definition of the term.")
     is_new_term: bool = Field(description="True if the term is newly proposed.")
-    confidence: float = Field(ge=0.0, le=1.0, description="Mapping confidence score.")
+    confidence: float | None = Field(default=None, ge=0.0, le=1.0, description="Mapping confidence score.")
     evidence: list[str] = Field(description="Evidence grounding this mapping.")
 
 
@@ -62,10 +63,10 @@ KNOWN_TERMS = {
 }
 
 
-class HeuristicGlossaryMapperAgent:
-    """Exact keyword and dictionary match baseline glossary agent."""
+class HeuristicGlossaryMapperPipeline:
+    """Deterministic keyword and dictionary match glossary pipeline."""
 
-    def __init__(self, model_name: str = "heuristic-rule-baseline"):
+    def __init__(self, model_name: str = "heuristic-rule-pipeline"):
         self.model_name = model_name
 
     def map_term(self, profile: ColumnProfile) -> GlossaryMappingResult:
@@ -144,18 +145,18 @@ Map this column to an approved glossary term or propose a canonical standardized
         return response.parsed
 
 
-class GlossaryMapperAgent:
-    """Facade Glossary Mapper Agent with configurable execution mode ('auto', 'llm', 'heuristic')."""
+class GlossaryMapperPipeline:
+    """Router between deterministic glossary pipeline and LLMGlossaryMapperAgent ('auto', 'llm', 'heuristic')."""
 
     def __init__(self, model_name: str = "cforge-glossary-mapper-v1", mode: str = "heuristic"):
         self.model_name = model_name
         self.mode = mode
-        self.heuristic_agent = HeuristicGlossaryMapperAgent(model_name)
+        self.heuristic_pipeline = HeuristicGlossaryMapperPipeline(model_name)
         self.llm_agent = LLMGlossaryMapperAgent()
 
     def map_term(self, profile: ColumnProfile) -> GlossaryMappingResult:
         if self.mode == "heuristic":
-            return self.heuristic_agent.map_term(profile)
+            return self.heuristic_pipeline.map_term(profile)
 
         if self.mode == "llm":
             return self.llm_agent.map_term(profile)
@@ -163,6 +164,6 @@ class GlossaryMapperAgent:
         try:
             return self.llm_agent.map_term(profile)
         except LLMAuthenticationError:
-            return self.heuristic_agent.map_term(profile)
+            return self.heuristic_pipeline.map_term(profile)
         except Exception:
-            return self.heuristic_agent.map_term(profile)
+            return self.heuristic_pipeline.map_term(profile)

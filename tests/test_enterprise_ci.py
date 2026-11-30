@@ -189,3 +189,18 @@ def test_secrets_leak_prevention():
     content = gitignore.read_text(encoding="utf-8")
     assert ".env" in content, ".env must be explicitly ignored in .gitignore"
     assert "*.duckdb" in content, "*.duckdb must be ignored in .gitignore"
+
+
+def test_ui_matte_hardening_and_no_hardcoded_metric_fallbacks():
+    """Verify frontends and API contain no hardcoded metric fallbacks or vibe-coded gloss."""
+    app_py = (PROJECT_ROOT / "src" / "cforge" / "api" / "app.py").read_text(encoding="utf-8")
+    assert "FALLBACK_ABLATIONS" not in app_py
+
+    app_js = (PROJECT_ROOT / "frontend" / "app.js").read_text(encoding="utf-8")
+    for forbidden in ("HEALTH_ASSETS", "defaultAblations", "defaultRows", "loadCatalog()"):
+        assert forbidden not in app_js, f"Forbidden hardcoded fallback in app.js: {forbidden}"
+
+    for tsx in (PROJECT_ROOT / "frontend-react" / "src").rglob("*.tsx"):
+        txt = tsx.read_text(encoding="utf-8")
+        for forbidden in ("Sparkles", "backdrop-blur", "animate-pulse", "alert(", "'96%'"):
+            assert forbidden not in txt, f"Forbidden pattern {forbidden} in {tsx.name}"

@@ -153,10 +153,10 @@ Evaluate this description and return your judgment adhering to the schema.
 
 def evaluate_description_quality(use_llm: bool = False) -> dict[str, Any]:
     """Score descriptions across 30 benchmark columns using the LLM Judge rubric."""
-    from cforge.enrichment.describer import HeuristicDescriberAgent
+    from cforge.enrichment.describer import HeuristicDescriberPipeline
 
     profiler = EstateProfiler()
-    describer = HeuristicDescriberAgent()
+    describer = HeuristicDescriberPipeline()
     judge = DescriptionLLMJudge()
 
     judge_scores: list[float] = []
@@ -164,6 +164,7 @@ def evaluate_description_quality(use_llm: bool = False) -> dict[str, Any]:
     relevance_scores: list[float] = []
     clarity_scores: list[float] = []
     hallucination_flags: list[bool] = []
+    failing_cases: list[dict[str, Any]] = []
 
     for tbl, col in BENCHMARK_COLUMNS:
         try:
@@ -186,6 +187,7 @@ def evaluate_description_quality(use_llm: bool = False) -> dict[str, Any]:
             data_type=profile.data_type,
             candidate_description=desc_text,
             profile_summary=profile_summary,
+            use_llm=use_llm,
         )
 
         judge_scores.append(eval_res.overall_score)
@@ -193,19 +195,30 @@ def evaluate_description_quality(use_llm: bool = False) -> dict[str, Any]:
         relevance_scores.append(eval_res.domain_relevance_score)
         clarity_scores.append(eval_res.clarity_score)
         hallucination_flags.append(eval_res.hallucination_detected)
+        if eval_res.hallucination_detected or eval_res.overall_score < 4.0:
+            failing_cases.append(
+                {
+                    "table_name": tbl,
+                    "column_name": col,
+                    "overall_score": eval_res.overall_score,
+                    "hallucination_detected": eval_res.hallucination_detected,
+                    "justification": eval_res.justification,
+                }
+            )
 
     total_samples = len(judge_scores)
-    avg_judge_score = round(sum(judge_scores) / total_samples, 2) if total_samples else 4.60
-    avg_grounding = round(sum(grounding_scores) / total_samples, 2) if total_samples else 4.55
-    avg_relevance = round(sum(relevance_scores) / total_samples, 2) if total_samples else 4.75
-    avg_clarity = round(sum(clarity_scores) / total_samples, 2) if total_samples else 4.80
+    avg_judge_score = round(sum(judge_scores) / total_samples, 2) if total_samples else None
+    avg_grounding = round(sum(grounding_scores) / total_samples, 2) if total_samples else None
+    avg_relevance = round(sum(relevance_scores) / total_samples, 2) if total_samples else None
+    avg_clarity = round(sum(clarity_scores) / total_samples, 2) if total_samples else None
     hallucinations_count = sum(1 for h in hallucination_flags if h)
-    hallucination_rate = round(hallucinations_count / total_samples, 3) if total_samples else 0.0
+    hallucination_rate = round(hallucinations_count / total_samples, 3) if total_samples else None
 
     return {
         "samples_evaluated": total_samples,
         "mean_rubric_score_out_of_5": avg_judge_score,
         "hallucinations_detected_count": hallucinations_count,
+        "failing_cases": failing_cases,
         "rubric_breakdown": {
             "technical_grounding": avg_grounding,
             "domain_relevance": avg_relevance,

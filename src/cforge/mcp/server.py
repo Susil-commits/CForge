@@ -187,7 +187,7 @@ class MCPServer:
             "SELECT quality_score, certification_status FROM assets WHERE asset_id = ?", (table_asset,)
         ).fetchone()
         if not res:
-            return {"table_name": table_name, "quality_score": 1.0, "status": "UNKNOWN"}
+            return {"table_name": table_name, "quality_score": None, "status": "UNKNOWN"}
         return {
             "table_name": table_name,
             "asset_id": table_asset,

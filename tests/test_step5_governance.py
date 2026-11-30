@@ -66,6 +66,23 @@ def test_pol_002_non_pii_does_not_require_steward_approval(engine):
     assert result.can_write
 
 
+# --- Policy Case 3b: Missing confidence (null) requires review ---
+def test_pol_003_missing_confidence_requires_review(engine):
+    proposal = {"description": "Inferred customer segment."}
+    result = engine.evaluate_write_proposal(proposal)
+    assert result.requires_approval
+    assert not result.can_write
+    assert any("null" in r.lower() for r in result.approval_reasons)
+
+
+def test_pol_004_missing_quality_score_blocks_certification(engine):
+    proposal = {"certification_status": "CERTIFIED", "owner": "Data Governance Team", "confidence": 0.95}
+    result = engine.evaluate_write_proposal(proposal)
+    assert not result.passed
+    assert not result.can_write
+    assert any(v.policy_id == "POL-004" for v in result.violations)
+
+
 # --- Policy Case 5 & 6: POL-003 Agent Confidence Threshold ---
 def test_pol_003_low_confidence_requires_review(engine):
     proposal = {"description": "Inferred customer segment.", "confidence": 0.65}

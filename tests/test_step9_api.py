@@ -46,7 +46,7 @@ def test_api_approval_queue_lifecycle(client):
         approval_queue.submit_proposal(
             asset_id="cforge.public.dim_customers.primary_zip",
             change_type="ADD_TAG",
-            proposed_by="Agent_Classifier",
+            proposed_by="Pipeline_Classifier",
             payload={
                 "is_pii": True,
                 "pii_type": "POSTAL_CODE",
@@ -74,8 +74,35 @@ def test_api_eval_benchmark(client):
     assert res.status_code == 200
     data = res.json()
     assert "headline" in data
-    assert "+22.23 pts" in data["metrics"]["text_to_sql_lift"] or "pts" in data["metrics"]["text_to_sql_lift"]
-    assert "ablations" in data
+    assert "report_available" in data
+    if data["report_available"]:
+        assert "pts" in data["metrics"]["text_to_sql_lift"]
+        assert data["ablations"] is not None
+
+
+def test_api_quality_health(client):
+    res = client.get("/api/quality/health")
+    assert res.status_code == 200
+    data = res.json()
+    assert "assets" in data and len(data["assets"]) > 0
+    for asset in data["assets"]:
+        assert "table_name" in asset
+        assert "quality_score" in asset
+
+
+def test_api_missing_benchmark_returns_null_not_hardcoded(client, monkeypatch, tmp_path):
+    import cforge.api.app as api_app
+
+    monkeypatch.setattr(api_app, "BENCHMARK_JSON_PATH", tmp_path / "missing_benchmark.json")
+    monkeypatch.setattr(api_app, "BENCHMARK_PATH", tmp_path / "missing_benchmark.md")
+    res = client.get("/api/eval/benchmark")
+    assert res.status_code == 200
+    data = res.json()
+    assert data["report_available"] is False
+    assert data["headline"] is None
+    assert data["ablations"] is None
+    assert data["cost_per_1k_cols"] is None
+    assert data["avg_latency_ms_per_col"] is None
 
 
 def test_api_chat_policy_refusal_and_success(client):
@@ -140,7 +167,7 @@ def test_api_proposal_approval_mutates_catalog(client):
     prop = approval_queue.submit_proposal(
         asset_id=test_col,
         change_type="ADD_TAG",
-        proposed_by="Agent_Classifier",
+        proposed_by="Pipeline_Classifier",
         payload={"is_pii": False, "tag_name": "DOMAIN", "tag_value": "ECOMMERCE_CATALOG", "confidence": 0.99},
     )
 

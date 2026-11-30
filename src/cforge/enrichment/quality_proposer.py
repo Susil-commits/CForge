@@ -1,6 +1,7 @@
-"""Quality Proposer Agent: Proposes data quality validation rules grounded in column stats.
+"""Quality Proposer Pipeline & LLM Agent: Proposes data quality validation rules grounded in column stats.
 
-Provides both an LLM-powered agent with schema validation and a heuristic baseline agent.
+Provides both an LLM-powered agent (where an LLM decides) with schema validation
+and a deterministic rule-based heuristic pipeline.
 """
 
 from typing import Any
@@ -15,21 +16,21 @@ class SuggestedRule(BaseModel):
     rule_type: str = Field(description="Type: NOT_NULL, UNIQUE, RANGE_CHECK, PATTERN_MATCH, REFERENTIAL_INTEGRITY.")
     parameters: dict[str, Any] = Field(default_factory=dict, description="Rule arguments and thresholds.")
     severity: str = Field(description="Enforcement severity: ERROR or WARNING.")
-    confidence: float = Field(ge=0.0, le=1.0, description="Proposal confidence score.")
+    confidence: float | None = Field(default=None, ge=0.0, le=1.0, description="Proposal confidence score.")
     rationale: str = Field(description="Mathematical and contextual justification for the rule.")
 
 
 class QualityProposalResult(BaseModel):
     column_name: str
     suggested_rules: list[SuggestedRule]
-    confidence: float
+    confidence: float | None = None
     evidence: list[str]
 
 
-class HeuristicQualityProposerAgent:
-    """Distribution & threshold baseline quality proposer agent."""
+class HeuristicQualityProposerPipeline:
+    """Deterministic distribution & threshold quality proposer pipeline."""
 
-    def __init__(self, model_name: str = "heuristic-rule-baseline"):
+    def __init__(self, model_name: str = "heuristic-rule-pipeline"):
         self.model_name = model_name
 
     def propose_rules(self, profile: ColumnProfile) -> QualityProposalResult:
@@ -92,10 +93,11 @@ class HeuristicQualityProposerAgent:
             )
             evidence.append(f"Detected pattern: {pat}.")
 
-        avg_conf = sum(r.confidence for r in rules) / len(rules) if rules else 0.85
+        rule_confs = [r.confidence for r in rules if r.confidence is not None]
+        avg_conf = round(sum(rule_confs) / len(rule_confs), 2) if rule_confs else None
 
         return QualityProposalResult(
-            column_name=profile.column_name, suggested_rules=rules, confidence=round(avg_conf, 2), evidence=evidence
+            column_name=profile.column_name, suggested_rules=rules, confidence=avg_conf, evidence=evidence
         )
 
 
@@ -132,18 +134,18 @@ Propose data quality rules adhering to the schema.
         return response.parsed
 
 
-class QualityProposerAgent:
-    """Facade Quality Proposer Agent with configurable execution mode ('auto', 'llm', 'heuristic')."""
+class QualityProposerPipeline:
+    """Router between deterministic quality proposer pipeline and LLMQualityProposerAgent ('auto', 'llm', 'heuristic')."""
 
     def __init__(self, model_name: str = "cforge-quality-proposer-v1", mode: str = "heuristic"):
         self.model_name = model_name
         self.mode = mode
-        self.heuristic_agent = HeuristicQualityProposerAgent(model_name)
+        self.heuristic_pipeline = HeuristicQualityProposerPipeline(model_name)
         self.llm_agent = LLMQualityProposerAgent()
 
     def propose_rules(self, profile: ColumnProfile) -> QualityProposalResult:
         if self.mode == "heuristic":
-            return self.heuristic_agent.propose_rules(profile)
+            return self.heuristic_pipeline.propose_rules(profile)
 
         if self.mode == "llm":
             return self.llm_agent.propose_rules(profile)
@@ -151,6 +153,6 @@ class QualityProposerAgent:
         try:
             return self.llm_agent.propose_rules(profile)
         except LLMAuthenticationError:
-            return self.heuristic_agent.propose_rules(profile)
+            return self.heuristic_pipeline.propose_rules(profile)
         except Exception:
-            return self.heuristic_agent.propose_rules(profile)
+            return self.heuristic_pipeline.propose_rules(profile)

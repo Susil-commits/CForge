@@ -269,7 +269,7 @@ class TextToSQLEvaluator:
                 }
             )
 
-        accuracy_pct = round((matches / total) * 100.0, 2)
+        accuracy_pct = round((matches / total) * 100.0, 2) if total > 0 else None
         return {
             "condition": condition_name,
             "total_questions": total,
@@ -417,10 +417,9 @@ class TextToSQLEvaluator:
                 secondary_summary = {"model": secondary_model, "status": "SKIPPED", "reason": str(e)}
 
         caveat_message = (
-            "Caution: N=45 business questions is a modest benchmark sample size (N < 100). "
-            f"While the paired test confirms statistically significant improvement (p = {paired_stats['mcnemar_exact_p_value']}, "
-            f"t = {paired_stats['paired_t_stat']}), small-sample power limitations mean the 95% confidence interval "
-            f"is broad ({paired_stats['ci_95_pct'][0]}% to {paired_stats['ci_95_pct'][1]}%). "
+            f"Caution: N={len(self.questions)} business questions is a modest benchmark sample size (N < 100). "
+            f"McNemar exact two-sided p = {paired_stats['mcnemar_exact_p_value']} and paired t = {paired_stats['paired_t_stat']}, "
+            f"with a broad 95% confidence interval ({paired_stats['ci_95_pct'][0]}% to {paired_stats['ci_95_pct'][1]}%). "
             "These findings should be interpreted as empirical directional proof of the metadata context thesis "
             "under controlled conditions, rather than a universal guarantee of identical lift across arbitrary estates."
         )

@@ -54,6 +54,14 @@ def test_certification_gate_blocks_failing_table():
     assert report.quality_score < 0.85
 
 
+def test_quality_runner_empty_rules_returns_null_score():
+    """Verify missing rules produce quality_score=None and cannot certify (never default 1.0)."""
+    runner = QualityRunner()
+    report = runner.evaluate_table_quality("fct_order_payments", [])
+    assert report.quality_score is None
+    assert not report.can_certify
+
+
 def test_defect_injection_benchmark_proof():
     """Verify defect injector introduces anomalies and quality rules catch them with proof statement."""
     injector = DefectInjector()
@@ -65,6 +73,7 @@ def test_defect_injection_benchmark_proof():
     assert report.missed_defects == 3
     assert report.false_positives == 0
     assert report.catch_rate_percentage == 62.5
+    assert all(d.caught is not None for d in report.injected_details)
     assert "Rules caught" in report.proof_message
     assert "injected defects" in report.proof_message
     print(f"\nStep 6 Proof Statement: '{report.proof_message}'")

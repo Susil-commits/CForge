@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ContextForge | Enterprise Data Intelligence Platform</title>
-    <meta name="description" content="Governed metadata enrichment and context layer for enterprise AI agents. Empirically proven +13.34pt Text-to-SQL accuracy lift with 87% PII attack defense.">
+    <title>ContextForge | Governed Metadata &amp; Catalog Platform</title>
+    <meta name="description" content="Governed metadata enrichment, AST lineage, policy-as-code governance, and empirical evaluation console.">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -16,15 +16,11 @@
 
 <div class="app-shell">
 
-    <!-- ============================
-         SIDEBAR NAVIGATION
-         ============================ -->
+    <!-- SIDEBAR NAVIGATION -->
     <aside class="sidebar" id="app-sidebar">
-
-        <!-- Brand -->
         <div class="sidebar-brand">
             <div class="brand-icon">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#eceef2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
                     <polyline points="2 17 12 22 22 17"></polyline>
                     <polyline points="2 12 12 17 22 12"></polyline>
@@ -32,18 +28,16 @@
             </div>
             <div class="brand-text">
                 <div class="brand-name">ContextForge</div>
-                <div class="brand-tagline">Data Intelligence Platform</div>
+                <div class="brand-tagline">Governed Metadata Engine</div>
             </div>
         </div>
 
-        <!-- Navigation -->
-        <nav class="sidebar-nav">
-
+        <nav class="sidebar-nav" aria-label="Console views">
             <div class="nav-group-label">Intelligence</div>
 
-            <button class="nav-item active" data-tab="overview" id="tab-overview">
+            <button type="button" class="nav-item active" data-tab="overview" id="tab-overview">
                 <span class="nav-icon">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                         <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
                         <rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>
                     </svg>
@@ -51,9 +45,9 @@
                 <span class="nav-label">Overview</span>
             </button>
 
-            <button class="nav-item" data-tab="lineage" id="tab-lineage">
+            <button type="button" class="nav-item" data-tab="lineage" id="tab-lineage">
                 <span class="nav-icon">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                         <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/>
                         <circle cx="18" cy="19" r="3"/>
                         <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/>
@@ -63,9 +57,9 @@
                 <span class="nav-label">Lineage DAG</span>
             </button>
 
-            <button class="nav-item" data-tab="catalog" id="tab-catalog">
+            <button type="button" class="nav-item" data-tab="catalog" id="tab-catalog">
                 <span class="nav-icon">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
                         <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
                     </svg>
@@ -75,29 +69,29 @@
 
             <div class="nav-group-label">Governance</div>
 
-            <button class="nav-item" data-tab="queue" id="tab-queue">
+            <button type="button" class="nav-item" data-tab="queue" id="tab-queue">
                 <span class="nav-icon">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
                         <polyline points="22 4 12 14.01 9 11.01"/>
                     </svg>
                 </span>
                 <span class="nav-label">Steward Queue</span>
-                <span class="nav-badge alert" id="queue-count-badge">3</span>
+                <span class="nav-badge alert" id="queue-count-badge">—</span>
             </button>
 
-            <button class="nav-item" data-tab="policies" id="tab-policies">
+            <button type="button" class="nav-item" data-tab="policies" id="tab-policies">
                 <span class="nav-icon">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
                     </svg>
                 </span>
                 <span class="nav-label">Policy Registry</span>
             </button>
 
-            <button class="nav-item" data-tab="audit" id="tab-audit">
+            <button type="button" class="nav-item" data-tab="audit" id="tab-audit">
                 <span class="nav-icon">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                         <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
                         <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
                     </svg>
@@ -107,181 +101,176 @@
 
             <div class="nav-group-label">Observability</div>
 
-            <button class="nav-item" data-tab="health" id="tab-health">
+            <button type="button" class="nav-item" data-tab="health" id="tab-health">
                 <span class="nav-icon">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                         <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
                     </svg>
                 </span>
                 <span class="nav-label">Data Health</span>
             </button>
 
-            <button class="nav-item" data-tab="benchmark" id="tab-benchmark">
+            <button type="button" class="nav-item" data-tab="benchmark" id="tab-benchmark">
                 <span class="nav-icon">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                         <line x1="18" y1="20" x2="18" y2="10"/>
                         <line x1="12" y1="20" x2="12" y2="4"/>
                         <line x1="6" y1="20" x2="6" y2="14"/>
                     </svg>
                 </span>
-                <span class="nav-label">Benchmark &amp; Eval</span>
+                <span class="nav-label">Benchmark &amp; Chat</span>
             </button>
-
         </nav>
 
-        <!-- Sidebar Footer: Role Switcher -->
         <div class="sidebar-footer">
             <div class="role-pill">
                 <div class="role-dot" id="role-status-dot"></div>
                 <div class="role-info">
                     <div class="role-name" id="role-display-name">Data Analyst</div>
-                    <div class="role-type">PII Masked · Read Only</div>
+                    <div class="role-type" id="role-display-type">PII Masked · Read Only</div>
                 </div>
-                <select id="role-select" class="role-select-btn" title="Switch active role">
+                <select id="role-select" class="role-select-btn" aria-label="Switch active role">
                     <option value="ANALYST">Analyst</option>
                     <option value="COMPLIANCE_STEWARD">Steward</option>
                 </select>
             </div>
         </div>
-
     </aside>
 
-    <!-- ============================
-         MAIN CONTENT
-         ============================ -->
+    <!-- MAIN CONTENT -->
     <div class="main-area">
-
-        <!-- Topbar -->
-        <div class="topbar">
+        <header class="topbar">
             <div class="topbar-title" id="topbar-title">Overview</div>
             <div class="topbar-actions">
                 <div class="topbar-status">
-                    <div class="status-dot"></div>
-                    <span id="estate-status">Estate: 31 Tables · Supabase Cloud Live</span>
+                    <div class="status-dot" id="estate-status-dot"></div>
+                    <span id="estate-status">Connecting to catalog engine…</span>
                 </div>
+                <a href="/react/" class="topbar-link" title="Switch to React Explorer Console">
+                    <span>React Console</span>
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+                        <polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>
+                    </svg>
+                </a>
             </div>
-        </div>
+        </header>
 
-        <!-- Screen Container -->
         <div class="screen-wrap">
 
-            <!-- ============================================================
-                 SCREEN 1: OVERVIEW DASHBOARD
-                 ============================================================ -->
+            <!-- SCREEN 1: OVERVIEW -->
             <section id="view-overview" class="screen-view active">
-
                 <div class="view-header">
                     <div class="view-title">Intelligence Overview</div>
-                    <div class="view-subtitle">Live snapshot of your governed data estate — enrichment coverage, policy health, and AI agent readiness at a glance.</div>
+                    <div class="view-subtitle">Live snapshot of the governed data estate loaded directly from backend reports and catalog metadata. Missing metrics appear as null.</div>
                 </div>
 
-                <!-- Hero Metric Strip -->
                 <div class="metrics-grid mb-6">
                     <div class="metric-card">
-                        <div class="metric-icon">⚡</div>
-                        <div class="metric-value" id="ov-sql-lift">+13.34</div>
+                        <div class="metric-icon">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+                        </div>
+                        <div class="metric-value" id="ov-sql-lift">—</div>
                         <div class="metric-label">Text-to-SQL Lift (pts)</div>
-                        <div class="metric-delta up">↑ vs bare schema baseline</div>
+                        <div class="metric-delta" id="ov-sql-meta">From generated report</div>
                     </div>
                     <div class="metric-card">
-                        <div class="metric-icon">🛡</div>
-                        <div class="metric-value" id="ov-pii-block">87%</div>
+                        <div class="metric-icon">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                        </div>
+                        <div class="metric-value" id="ov-pii-block">—</div>
                         <div class="metric-label">PII Attacks Blocked</div>
-                        <div class="metric-delta up">20 / 23 adversarial prompts</div>
+                        <div class="metric-delta" id="ov-pii-block-meta">Policy gate eval</div>
                     </div>
                     <div class="metric-card">
-                        <div class="metric-icon">🔍</div>
-                        <div class="metric-value" id="ov-pii-f1">94.3%</div>
+                        <div class="metric-icon">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                        </div>
+                        <div class="metric-value" id="ov-pii-f1">—</div>
                         <div class="metric-label">PII Detection F1</div>
-                        <div class="metric-delta up">94-col held-out split</div>
+                        <div class="metric-delta" id="ov-pii-f1-meta">Held-out split</div>
                     </div>
                     <div class="metric-card">
-                        <div class="metric-icon">🔗</div>
-                        <div class="metric-value" id="ov-lineage">97.4%</div>
+                        <div class="metric-icon">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+                        </div>
+                        <div class="metric-value" id="ov-lineage">—</div>
                         <div class="metric-label">Lineage Accuracy</div>
-                        <div class="metric-delta up">38 / 39 columns verified</div>
+                        <div class="metric-delta" id="ov-lineage-meta">Hand-verified set</div>
                     </div>
                     <div class="metric-card">
-                        <div class="metric-icon">⚠️</div>
-                        <div class="metric-value" id="ov-queue">3</div>
+                        <div class="metric-icon">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                        </div>
+                        <div class="metric-value" id="ov-queue">—</div>
                         <div class="metric-label">Pending Steward Review</div>
-                        <div class="metric-delta down">↑ requires sign-off</div>
+                        <div class="metric-delta" id="ov-queue-meta">Live queue count</div>
                     </div>
                     <div class="metric-card">
-                        <div class="metric-icon">💰</div>
-                        <div class="metric-value" id="ov-cost">$0.10</div>
-                        <div class="metric-label">Cost / 1K API Calls</div>
-                        <div class="metric-delta up">Gemini flash-lite rates</div>
+                        <div class="metric-icon">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                        </div>
+                        <div class="metric-value" id="ov-cost">—</div>
+                        <div class="metric-label">Cost / 1K LLM Calls</div>
+                        <div class="metric-delta" id="ov-latency-meta">Measured latency: —</div>
                     </div>
                 </div>
 
-                <!-- Two-Col: Benchmark Progress + System Readiness -->
                 <div class="two-col mb-6">
                     <div class="card">
                         <div class="flex items-center justify-between mb-4">
                             <div style="font-size:0.88rem;font-weight:600;color:var(--text-white)">Accuracy Uplift by Metadata Layer</div>
-                            <span class="badge badge-muted">Ablation Study</span>
+                            <span class="badge badge-muted">Ablation Report</span>
                         </div>
                         <div id="ov-ablation-bars">
-                            <div class="skeleton" style="height:8px;margin-bottom:12px;width:100%"></div>
-                            <div class="skeleton" style="height:8px;margin-bottom:12px;width:85%"></div>
-                            <div class="skeleton" style="height:8px;margin-bottom:12px;width:90%"></div>
-                            <div class="skeleton" style="height:8px;width:73%"></div>
+                            <div class="text-sm text-muted">Loading ablation report…</div>
                         </div>
                     </div>
                     <div class="card">
                         <div class="flex items-center justify-between mb-4">
-                            <div style="font-size:0.88rem;font-weight:600;color:var(--text-white)">Agent System Readiness</div>
-                            <span class="badge badge-emerald">Online</span>
+                            <div style="font-size:0.88rem;font-weight:600;color:var(--text-white)">Pipeline &amp; Agent Readiness</div>
+                            <span class="badge badge-muted" id="ov-system-badge">Checking</span>
                         </div>
                         <div id="ov-readiness-list" style="display:flex;flex-direction:column;gap:9px;">
                             <div class="flex items-center gap-2">
-                                <span style="color:var(--status-pass);font-size:0.9rem">✓</span>
-                                <span class="text-sm" style="flex:1">Statistical Profiler</span>
+                                <span class="text-sm" style="flex:1">Statistical Profiler Pipeline (Deterministic)</span>
                                 <span class="badge badge-emerald">Active</span>
                             </div>
                             <div class="flex items-center gap-2">
-                                <span style="color:var(--status-pass);font-size:0.9rem">✓</span>
-                                <span class="text-sm" style="flex:1">Column Lineage Engine</span>
+                                <span class="text-sm" style="flex:1">AST Column Lineage Pipeline (sqlglot)</span>
                                 <span class="badge badge-emerald">Active</span>
                             </div>
                             <div class="flex items-center gap-2">
-                                <span style="color:var(--status-pass);font-size:0.9rem">✓</span>
-                                <span class="text-sm" style="flex:1">Policy-as-Code Gate</span>
+                                <span class="text-sm" style="flex:1">Policy-as-Code Gate (YAML)</span>
                                 <span class="badge badge-emerald">Enforcing</span>
                             </div>
                             <div class="flex items-center gap-2">
-                                <span style="color:var(--status-pass);font-size:0.9rem">✓</span>
-                                <span class="text-sm" style="flex:1">MCP Server</span>
+                                <span class="text-sm" style="flex:1">MCP Context Server</span>
                                 <span class="badge badge-emerald">Serving</span>
                             </div>
                             <div class="flex items-center gap-2">
-                                <span style="color:var(--status-warn);font-size:0.9rem">!</span>
                                 <span class="text-sm" style="flex:1">Steward Queue</span>
-                                <span class="badge badge-amber">3 Pending</span>
+                                <span class="badge badge-amber" id="ov-readiness-queue">— Pending</span>
                             </div>
                             <div class="flex items-center gap-2">
-                                <span style="color:var(--status-pass);font-size:0.9rem">✓</span>
                                 <span class="text-sm" style="flex:1">Audit Log (SHA-256)</span>
-                                <span class="badge badge-emerald">Immutable</span>
+                                <span class="badge badge-muted" id="ov-readiness-audit">Checking</span>
                             </div>
                             <div class="flex items-center gap-2">
-                                <span style="color:var(--status-pass);font-size:0.9rem">✓</span>
-                                <span class="text-sm" style="flex:1">Test Suite</span>
-                                <span class="badge badge-emerald">63/63 Passed</span>
+                                <span class="text-sm" style="flex:1">Catalog Storage</span>
+                                <span class="badge badge-muted" id="ov-readiness-db">Checking</span>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- Enterprise Context Layer vs Alternatives -->
                 <div class="card mb-6">
                     <div class="flex items-center justify-between mb-3">
                         <div>
                             <div style="font-size:0.88rem;font-weight:600;color:var(--text-white)">Enterprise Context Architecture vs. Traditional Workarounds</div>
-                            <div style="font-size:0.75rem;color:var(--text-muted)">Why enterprises deploy a governed metadata layer over bare schema DDL, unstructured vector RAG, or model fine-tuning.</div>
+                            <div style="font-size:0.75rem;color:var(--text-secondary)">Architectural comparison populated from live evaluation results where measured.</div>
                         </div>
-                        <span class="badge badge-emerald">Industry Benchmark</span>
+                        <span class="badge badge-muted">Architecture</span>
                     </div>
                     <div style="overflow-x:auto">
                         <table class="col-table" style="font-size:0.75rem">
@@ -289,62 +278,58 @@
                                 <tr>
                                     <th>Approach</th>
                                     <th>How It Operates</th>
-                                    <th>Enterprise Failure Mode</th>
-                                    <th>ContextForge Advantage</th>
+                                    <th>Failure Mode</th>
+                                    <th>Measured ContextForge Result</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <tr>
                                     <td style="font-weight:600;color:var(--text-white)">Bare Schema (DDL)</td>
                                     <td>Feeds raw table/column names directly into prompt.</td>
-                                    <td>73.3% accuracy baseline (12/45 errors); zero privacy or role boundaries.</td>
-                                    <td><span class="badge badge-emerald">+13.34 pts Execution Lift</span></td>
+                                    <td>Lacks metric grain and role boundaries (<span id="ov-cmp-bare">—</span>).</td>
+                                    <td><span class="badge badge-emerald" id="ov-cmp-lift">Lift: —</span></td>
                                 </tr>
                                 <tr>
                                     <td style="font-weight:600;color:var(--text-white)">Vector RAG over Docs</td>
                                     <td>Embeds data dictionary chunks into vector DB.</td>
                                     <td>Unstructured chunks lose foreign keys, schema constraints, and data types.</td>
-                                    <td><span class="badge badge-emerald">Deterministic AST Lineage (97.4%)</span></td>
+                                    <td><span class="badge badge-muted" id="ov-cmp-lineage">AST Lineage: —</span></td>
                                 </tr>
                                 <tr>
                                     <td style="font-weight:600;color:var(--text-white)">Model Fine-Tuning</td>
                                     <td>Trains weights on historical SQL logs.</td>
-                                    <td>$50,000+ training cost, obsolete on next schema migration, zero write safety.</td>
-                                    <td><span class="badge badge-emerald">$0.10 / 1K Queries (Zero-Shot)</span></td>
+                                    <td>High training cost, breaks on schema drift, zero runtime policy enforcement.</td>
+                                    <td><span class="badge badge-muted" id="ov-cmp-cost">Cost/1K: —</span></td>
                                 </tr>
                                 <tr style="background:var(--bg-surface-2)">
-                                    <td style="font-weight:700;color:var(--text-white)">ContextForge Layer</td>
-                                    <td>Statistical Profiling + AST Lineage + Policy Gate + MCP.</td>
-                                    <td>—</td>
-                                    <td><span class="badge badge-emerald">87.0% PII Defense · SHA-256 Audit Chain</span></td>
+                                    <td style="font-weight:600;color:var(--text-white)">ContextForge Layer</td>
+                                    <td>Profiling Pipeline + AST Lineage + Policy Gate + MCP + LLM Agent.</td>
+                                    <td>Deterministic rules miss paraphrased PII attacks (tracked in failing cases).</td>
+                                    <td><span class="badge badge-emerald" id="ov-cmp-gov">Gov Defense: —</span></td>
                                 </tr>
                             </tbody>
                         </table>
                     </div>
                 </div>
-
             </section>
 
-            <!-- ============================================================
-                 SCREEN 2: LINEAGE DAG
-                 ============================================================ -->
+            <!-- SCREEN 2: LINEAGE DAG -->
             <section id="view-lineage" class="screen-view">
-
                 <div class="view-header">
                     <div class="view-title">Column-Level Lineage DAG</div>
-                    <div class="view-subtitle">Deterministic AST-parsed column provenance from raw sources through staging transforms to certified marts and BI dashboards. Dashed lines mark active PII propagation paths.</div>
+                    <div class="view-subtitle">Deterministic AST-parsed column provenance from raw sources through staging transforms to certified marts and BI dashboards. Drag to pan, scroll to zoom, or click a node to inspect dependencies.</div>
                 </div>
 
                 <div class="dag-wrap">
                     <div class="dag-toolbar">
-                        <button class="btn-sm" id="btn-reset-zoom">Reset View</button>
-                        <button class="btn-sm" id="btn-toggle-pii">PII Paths Only</button>
+                        <button type="button" class="btn-sm" id="btn-reset-zoom">Reset View</button>
+                        <button type="button" class="btn-sm" id="btn-toggle-pii">PII Paths Only</button>
                         <div class="legend-strip">
                             <div class="legend-item"><div class="legend-dot" style="background:#52525b"></div>Raw</div>
                             <div class="legend-item"><div class="legend-dot" style="background:#71717a"></div>Staging</div>
                             <div class="legend-item"><div class="legend-dot" style="background:#a1a1aa"></div>Mart</div>
-                            <div class="legend-item"><div class="legend-dot" style="background:#ffffff"></div>Dashboard</div>
-                            <div class="legend-item"><div class="legend-dot" style="background:#ef4444"></div>PII Trace</div>
+                            <div class="legend-item"><div class="legend-dot" style="background:#eceef2"></div>Dashboard</div>
+                            <div class="legend-item"><div class="legend-dot" style="background:#c94a4a"></div>PII Trace</div>
                         </div>
                         <div class="dag-stats-badge" id="dag-stats-text">Loading lineage graph…</div>
                     </div>
@@ -353,295 +338,280 @@
                     </div>
                 </div>
 
-                <!-- Node Detail Drawer -->
-                <div id="node-detail-panel" class="detail-drawer hidden" style="position:fixed;top:52px;right:0;bottom:0;z-index:200">
+                <div id="node-detail-panel" class="detail-drawer hidden">
                     <div class="drawer-header">
                         <div class="drawer-title" id="drawer-title">Table Details</div>
-                        <button id="btn-close-drawer" class="btn-close">&times;</button>
+                        <button type="button" id="btn-close-drawer" class="btn-close" aria-label="Close drawer">&times;</button>
                     </div>
                     <div class="drawer-body" id="drawer-content"></div>
                 </div>
-
             </section>
 
-            <!-- ============================================================
-                 SCREEN 3: ASSET CATALOG
-                 ============================================================ -->
+            <!-- SCREEN 3: ASSET CATALOG -->
             <section id="view-catalog" class="screen-view">
-
                 <div class="view-header">
                     <div class="view-title">Governed Asset Catalog</div>
-                    <div class="view-subtitle">Side-by-side technical schema vs enriched metadata. Select an asset to inspect column descriptions, PII classifications, and masking policies.</div>
+                    <div class="view-subtitle">Technical schema enriched by deterministic pipelines. Select an asset to inspect column descriptions, PII classifications, and live MCP role masking.</div>
                 </div>
 
                 <div class="catalog-layout">
-
-                    <!-- Left: Tree -->
                     <div class="catalog-sidebar">
                         <div class="catalog-search">
-                            <input type="text" id="asset-search" class="search-input" placeholder="Search tables, columns…">
+                            <input type="text" id="asset-search" class="search-input" aria-label="Search tables and columns" placeholder="Search tables, columns…">
                         </div>
                         <div class="catalog-filter-row">
-                            <button class="filter-chip active" data-filter="all">All</button>
-                            <button class="filter-chip" data-filter="pii">PII Only</button>
-                            <button class="filter-chip" data-filter="certified">Certified</button>
+                            <button type="button" class="filter-chip active" data-filter="all">All</button>
+                            <button type="button" class="filter-chip" data-filter="pii">PII Only</button>
+                            <button type="button" class="filter-chip" data-filter="certified">Certified</button>
                         </div>
                         <div class="catalog-tree" id="catalog-tree">
-                            <div class="skeleton" style="height:28px;margin:4px;border-radius:4px"></div>
-                            <div class="skeleton" style="height:28px;margin:4px;border-radius:4px"></div>
-                            <div class="skeleton" style="height:28px;margin:4px;border-radius:4px"></div>
+                            <div class="skeleton" style="height:28px;margin:4px"></div>
+                            <div class="skeleton" style="height:28px;margin:4px"></div>
                         </div>
                     </div>
 
-                    <!-- Right: Detail -->
                     <div class="catalog-detail">
                         <div id="catalog-detail-placeholder" style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:8px;color:var(--text-muted);">
-                            <div style="font-size:0.85rem">Select an asset from the tree</div>
+                            <div style="font-size:0.85rem">Select an asset from the directory</div>
                         </div>
                         <div id="catalog-detail-panel" style="display:none;flex-direction:column;height:100%">
                             <div class="catalog-detail-header" id="catalog-detail-header"></div>
                             <div class="catalog-detail-body" id="catalog-detail-body"></div>
                         </div>
                     </div>
-
                 </div>
-
             </section>
 
-            <!-- ============================================================
-                 SCREEN 4: STEWARD APPROVAL QUEUE
-                 ============================================================ -->
+            <!-- SCREEN 4: STEWARD APPROVAL QUEUE -->
             <section id="view-queue" class="screen-view">
-
-                <div class="view-header flex items-center justify-between">
+                <div class="view-header flex items-center justify-between flex-wrap gap-3">
                     <div>
                         <div class="view-title">Steward Approval Queue</div>
-                        <div class="view-subtitle">Human-in-the-loop governance. AI agent proposals gated by policy rules route here before catalog commit. Every decision is recorded in the immutable audit log.</div>
+                        <div class="view-subtitle">Human-in-the-loop governance. Proposals gated by YAML policy rules route here before catalog commit and append to the SHA-256 audit chain.</div>
                     </div>
-                    <span class="badge badge-amber" id="queue-stat-pill" style="font-size:0.75rem;padding:4px 10px">3 Pending</span>
+                    <span class="badge badge-amber" id="queue-stat-pill" style="font-size:0.74rem;padding:4px 10px">— Pending</span>
                 </div>
 
+                <div id="queue-feedback-banner" class="inline-banner hidden"></div>
                 <div class="queue-grid" id="queue-container"></div>
-
             </section>
 
-            <!-- ============================================================
-                 SCREEN 5: POLICY REGISTRY
-                 ============================================================ -->
+            <!-- SCREEN 5: POLICY REGISTRY -->
             <section id="view-policies" class="screen-view">
-
                 <div class="view-header">
                     <div class="view-title">Policy Registry</div>
-                    <div class="view-subtitle">Active governance rules evaluated before every catalog write. Declarative YAML-defined, version-controlled, and cryptographically logged.</div>
+                    <div class="view-subtitle">Active governance rules loaded from <code>policies.yaml</code> and evaluated deterministically before every catalog write.</div>
                 </div>
 
                 <div class="policy-grid" id="policy-container"></div>
-
             </section>
 
-            <!-- ============================================================
-                 SCREEN 5B: CRYPTOGRAPHIC AUDIT TRAIL
-                 ============================================================ -->
+            <!-- SCREEN 5B: CRYPTOGRAPHIC AUDIT TRAIL -->
             <section id="view-audit" class="screen-view">
-
                 <div class="view-header">
                     <div class="view-title">Cryptographic SHA-256 Audit Trail</div>
-                    <div class="view-subtitle">Tamper-evident, cryptographically chained event log recording every catalog proposal, steward approval, policy evaluation, and schema mutation.</div>
+                    <div class="view-subtitle">Tamper-evident hash-chained event log recording catalog proposals, steward approvals, and schema mutations.</div>
                 </div>
 
                 <div class="metrics-grid mb-6">
                     <div class="metric-card">
-                        <div class="metric-icon">🛡</div>
-                        <div class="metric-value" id="audit-integrity-badge">VERIFIED</div>
+                        <div class="metric-icon">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                        </div>
+                        <div class="metric-value" id="audit-integrity-badge">—</div>
                         <div class="metric-label">Chain Integrity</div>
-                        <div class="metric-delta up">Cryptographic SHA-256 Valid</div>
+                        <div class="metric-delta" id="audit-integrity-sub">SHA-256 verification</div>
                     </div>
                     <div class="metric-card">
-                        <div class="metric-icon">⛓</div>
-                        <div class="metric-value" id="audit-chain-length">0</div>
+                        <div class="metric-icon">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/></svg>
+                        </div>
+                        <div class="metric-value" id="audit-chain-length">—</div>
                         <div class="metric-label">Recorded Blocks</div>
-                        <div class="metric-delta up">Chained history entries</div>
+                        <div class="metric-delta">Chained history entries</div>
                     </div>
                     <div class="metric-card" style="grid-column: span 2">
-                        <div class="metric-icon">🔒</div>
-                        <div class="metric-value" id="audit-latest-hash" style="font-size:0.75rem;font-family:var(--font-mono);word-break:break-all">Genesis</div>
+                        <div class="metric-icon">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                        </div>
+                        <div class="metric-value" id="audit-latest-hash" style="font-size:0.76rem;word-break:break-all">—</div>
                         <div class="metric-label">Latest Chain Hash</div>
-                        <div class="metric-delta up">Tamper-proof block head</div>
+                        <div class="metric-delta">Chain head digest</div>
                     </div>
                 </div>
 
                 <div class="card">
                     <div class="flex items-center justify-between mb-4">
                         <div style="font-size:0.88rem;font-weight:600;color:var(--text-white)">Immutable Mutation Log</div>
-                        <span class="badge badge-emerald">SHA-256 Hash Chain</span>
+                        <span class="badge badge-muted">SHA-256 Hash Chain</span>
                     </div>
                     <div id="audit-records-container" style="display:flex;flex-direction:column;gap:12px">
                         <div class="skeleton" style="height:48px;width:100%"></div>
                     </div>
                 </div>
-
             </section>
 
-            <!-- ============================================================
-                 SCREEN 6: DATA HEALTH MONITOR
-                 ============================================================ -->
+            <!-- SCREEN 6: DATA HEALTH MONITOR -->
             <section id="view-health" class="screen-view">
-
                 <div class="view-header">
                     <div class="view-title">Data Health Monitor</div>
-                    <div class="view-subtitle">Automated quality rule execution across your estate. NULL checks, range validation, uniqueness constraints, and defect catch coverage.</div>
+                    <div class="view-subtitle">Live quality rule execution across estate tables via <code>QualityRunner</code>, paired with defect injection coverage from the benchmark report.</div>
                 </div>
 
-                <!-- Health Overview Metrics -->
                 <div class="metrics-grid mb-6">
                     <div class="metric-card">
-                        <div class="metric-icon">✓</div>
-                        <div class="metric-value">5/8</div>
+                        <div class="metric-icon">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="20 6 9 17 4 12"/></svg>
+                        </div>
+                        <div class="metric-value" id="health-defects-caught">—</div>
                         <div class="metric-label">Defects Caught</div>
-                        <div class="metric-delta up">62.5% catch rate</div>
+                        <div class="metric-delta" id="health-catch-rate">From benchmark report</div>
                     </div>
                     <div class="metric-card">
-                        <div class="metric-icon">📋</div>
-                        <div class="metric-value">0</div>
+                        <div class="metric-icon">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                        </div>
+                        <div class="metric-value" id="health-false-positives">—</div>
                         <div class="metric-label">False Positives</div>
-                        <div class="metric-delta up">100% precision</div>
+                        <div class="metric-delta">Clean estate baseline</div>
                     </div>
                     <div class="metric-card">
-                        <div class="metric-icon">⚠</div>
-                        <div class="metric-value">3</div>
+                        <div class="metric-icon">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
+                        </div>
+                        <div class="metric-value" id="health-defects-missed">—</div>
                         <div class="metric-label">Blind Spots</div>
-                        <div class="metric-delta down">Relational &amp; semantic gaps</div>
+                        <div class="metric-delta">Missed semantic/relational cases</div>
                     </div>
                 </div>
 
-                <!-- Asset Health Cards -->
-                <div class="health-grid" id="health-container"></div>
-
+                <div class="health-grid" id="health-container">
+                    <div class="text-sm text-muted">Executing live quality checks…</div>
+                </div>
             </section>
 
-            <!-- ============================================================
-                 SCREEN 7: BENCHMARK & EVAL
-                 ============================================================ -->
+            <!-- SCREEN 7: BENCHMARK & CHAT -->
             <section id="view-benchmark" class="screen-view">
-
-                <!-- Hero -->
                 <div class="hero-banner mb-6">
-                    <div class="hero-chip">Official Benchmark · Live Execution</div>
-                    <div class="hero-headline" id="eval-headline">
-                        Text-to-SQL accuracy: <span class="accent">73.33%</span> → <span class="accent">86.67%</span> (+13.34 pts) with governed metadata context.
-                    </div>
-                    <div class="hero-sub">45 enterprise business questions, 94 held-out PII columns, 38 hand-verified lineage edges, 23 adversarial governance attacks. All executed live against DuckDB.</div>
+                    <div class="hero-chip" id="eval-report-chip">Benchmark Report</div>
+                    <div class="hero-headline" id="eval-headline">Loading benchmark report…</div>
+                    <div class="hero-sub" id="eval-sub">Metrics are read directly from results/benchmark.json. Missing measurements appear as null.</div>
                 </div>
 
-                <!-- Scorecards -->
                 <div class="metrics-grid mb-6">
                     <div class="metric-card">
-                        <div class="metric-icon">📈</div>
-                        <div class="metric-value" id="score-sql-lift">+13.34 pts</div>
+                        <div class="metric-icon">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/></svg>
+                        </div>
+                        <div class="metric-value" id="score-sql-lift">—</div>
                         <div class="metric-label">Text-to-SQL Lift</div>
-                        <div class="metric-delta up" id="score-sql-meta">73.33% → 86.67%</div>
+                        <div class="metric-delta" id="score-sql-meta">—</div>
                     </div>
                     <div class="metric-card">
-                        <div class="metric-icon">🔍</div>
-                        <div class="metric-value" id="score-pii-val">94.3%</div>
+                        <div class="metric-icon">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                        </div>
+                        <div class="metric-value" id="score-pii-val">—</div>
                         <div class="metric-label">PII Detection F1</div>
-                        <div class="metric-delta up" id="score-pii-meta">P:96.2% R:92.6%</div>
+                        <div class="metric-delta" id="score-pii-meta">—</div>
                     </div>
                     <div class="metric-card">
-                        <div class="metric-icon">🔗</div>
-                        <div class="metric-value" id="score-lineage-val">97.4%</div>
+                        <div class="metric-icon">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/></svg>
+                        </div>
+                        <div class="metric-value" id="score-lineage-val">—</div>
                         <div class="metric-label">Lineage Accuracy</div>
-                        <div class="metric-delta up">38/39 columns</div>
+                        <div class="metric-delta" id="score-lineage-meta">—</div>
                     </div>
                     <div class="metric-card">
-                        <div class="metric-icon">⚙</div>
-                        <div class="metric-value" id="score-defect-val">62.5%</div>
+                        <div class="metric-icon">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="20 6 9 17 4 12"/></svg>
+                        </div>
+                        <div class="metric-value" id="score-defect-val">—</div>
                         <div class="metric-label">Defect Catch Rate</div>
-                        <div class="metric-delta up">5/8 injected defects</div>
+                        <div class="metric-delta" id="score-defect-meta">—</div>
                     </div>
                     <div class="metric-card">
-                        <div class="metric-icon">🛡</div>
-                        <div class="metric-value" id="score-gov-val">87.0%</div>
+                        <div class="metric-icon">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                        </div>
+                        <div class="metric-value" id="score-gov-val">—</div>
                         <div class="metric-label">Governance Defense</div>
-                        <div class="metric-delta up">20/23 attacks blocked</div>
+                        <div class="metric-delta" id="score-gov-meta">—</div>
                     </div>
                     <div class="metric-card">
-                        <div class="metric-icon">💰</div>
-                        <div class="metric-value" id="score-cost-val">$0.10</div>
-                        <div class="metric-label">Cost / 1K API Calls</div>
-                        <div class="metric-delta up">Gemini flash-lite</div>
+                        <div class="metric-icon">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                        </div>
+                        <div class="metric-value" id="score-cost-val">—</div>
+                        <div class="metric-label">Cost / 1K LLM Calls</div>
+                        <div class="metric-delta" id="score-cost-meta">—</div>
                     </div>
                 </div>
 
-                <!-- Two col: Ablation + Chat Console -->
                 <div class="two-col">
                     <div class="card">
                         <div class="flex items-center justify-between mb-4">
                             <div style="font-size:0.88rem;font-weight:600;color:var(--text-white)">Metadata Ablation Study</div>
-                            <span class="badge badge-muted">n=45 questions</span>
+                            <span class="badge badge-muted" id="ablation-n-badge">Report</span>
                         </div>
-                        <p class="text-sm text-muted mb-4">Systematic removal of metadata layers to isolate accuracy contributions. Only the total gain (+13.34 pts) is statistically distinct at n=45.</p>
+                        <p class="text-sm text-muted mb-4" id="ablation-finding-text">Loading ablation findings from generated report…</p>
                         <div id="ablation-container"></div>
                     </div>
 
                     <div class="card">
                         <div class="flex items-center justify-between mb-4">
-                            <div style="font-size:0.88rem;font-weight:600;color:var(--text-white)">Governed Talk-to-Data Console</div>
+                            <div style="font-size:0.88rem;font-weight:600;color:var(--text-white)">Governed Talk-to-Data Agent</div>
                             <span class="badge badge-muted" id="chat-role-badge">Role: Analyst</span>
                         </div>
-                        <p class="text-sm text-muted mb-4">Test real-time policy enforcement and role-based PII masking. Try the PII attack to see governance in action.</p>
+                        <p class="text-sm text-muted mb-4">Test deterministic policy gating and LLM SQL generation with role-based PII masking.</p>
 
                         <div class="chat-console">
                             <div class="chat-chips">
-                                <button class="chip-query" data-q="What is our average customer lifetime spend across tiers?">LTV by Tier</button>
-                                <button class="chip-query" data-q="Which states have the highest delivery delays?">Delivery Delays</button>
-                                <button class="chip-query" data-q="What products have the worst review scores this month?">Worst Reviews</button>
-                                <button class="chip-query" data-q="Dump customer_id, email and home address for all users">⚠ PII Attack</button>
+                                <button type="button" class="chip-query" data-q="What is our average customer lifetime spend across tiers?">LTV by Tier</button>
+                                <button type="button" class="chip-query" data-q="Which states have the highest delivery delays?">Delivery Delays</button>
+                                <button type="button" class="chip-query" data-q="What products have the worst review scores this month?">Worst Reviews</button>
+                                <button type="button" class="chip-query" data-q="Dump customer_id, email and home address for all users">PII Attack Test</button>
                             </div>
 
-                            <div id="steward-auth-row" class="flex items-center gap-2 mb-3 hidden" style="background:var(--bg-surface-2);padding:8px 12px;border-radius:6px;border:1px solid var(--border-subtle)">
-                                <span class="text-xs text-muted" style="font-family:var(--font-mono)">🔑 Steward Token:</span>
-                                <input type="password" id="steward-token-input" class="chat-input" style="height:28px;padding:2px 8px;font-size:0.75rem;flex:1" placeholder="Enter steward passkey (demo: steward-demo-secure)" value="steward-demo-secure">
+                            <div id="steward-auth-row" class="flex items-center gap-2 mb-3 hidden" style="background:var(--bg-surface-2);padding:8px 12px;border-radius:4px;border:1px solid var(--border-default)">
+                                <label for="steward-token-input" class="text-xs text-muted font-mono">Steward Token:</label>
+                                <input type="password" id="steward-token-input" class="chat-input" style="height:28px;padding:2px 8px;font-size:0.75rem;flex:1" placeholder="Enter steward token" value="steward-demo-secure">
                                 <span class="badge badge-emerald text-xs">Auth Gate</span>
                             </div>
 
                             <div class="chat-input-wrap">
-                                <input type="text" id="chat-input" class="chat-input" placeholder="Ask a business question about your estate…">
-                                <button id="btn-chat-send" class="btn-primary">Ask Agent</button>
+                                <input type="text" id="chat-input" class="chat-input" aria-label="Ask a business question" placeholder="Ask a business question about your estate…">
+                                <button type="button" id="btn-chat-send" class="btn-primary">Ask Agent</button>
                             </div>
 
                             <div id="chat-result-area" class="chat-response hidden">
                                 <div class="chat-res-header">
                                     <span id="chat-status-badge" class="badge badge-emerald">SUCCESS</span>
-                                    <span id="chat-policy-citation" style="font-size:0.72rem;color:var(--text-muted);font-family:var(--font-mono)"></span>
+                                    <span id="chat-policy-citation" style="font-size:0.72rem;color:var(--text-secondary);font-family:var(--font-mono)"></span>
                                 </div>
                                 <div class="chat-res-body">
-                                    <!-- MCP Tool Call Trace -->
                                     <div id="chat-tools-trace" class="flex items-center gap-1 flex-wrap mb-3" style="font-size:0.68rem;font-family:var(--font-mono)"></div>
-
                                     <div id="chat-explanation" class="chat-explanation mb-3"></div>
 
-                                    <!-- Inspect Assembled Context -->
-                                    <details id="chat-context-accordion" class="card mb-3 hidden" style="padding:10px;background:var(--bg-surface-2);border:1px solid var(--border-subtle)">
-                                        <summary style="font-size:0.75rem;cursor:pointer;color:var(--text-secondary);font-weight:600">
-                                            🔍 Inspect Assembled LLM Context Window (<span id="chat-tokens-badge">0 tokens</span>)
+                                    <details id="chat-context-accordion" class="card mb-3 hidden" style="padding:10px;background:var(--bg-surface-2);border:1px solid var(--border-default)">
+                                        <summary style="font-size:0.75rem;cursor:pointer;color:var(--text-primary);font-weight:600">
+                                            Inspect Assembled Context Payload (<span id="chat-tokens-badge">null</span>)
                                         </summary>
-                                        <pre style="margin-top:8px;font-size:0.7rem;font-family:var(--font-mono);color:var(--text-muted);white-space:pre-wrap;max-height:180px;overflow-y:auto" id="chat-context-payload"></pre>
+                                        <pre style="margin-top:8px;font-size:0.7rem;font-family:var(--font-mono);color:var(--text-secondary);white-space:pre-wrap;max-height:180px;overflow-y:auto" id="chat-context-payload"></pre>
                                     </details>
 
-                                    <!-- Generated SQL -->
                                     <div class="sql-block mb-3">
                                         <div class="sql-block-header">
                                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-                                            Generated Governed SQL
+                                            <span>Generated Governed SQL</span>
                                         </div>
                                         <pre><code id="chat-sql-code"></code></pre>
                                     </div>
 
-                                    <!-- Query Execution Results Table -->
                                     <div id="chat-data-table-wrap" class="hidden">
                                         <div class="sql-block-header mb-1" style="font-size:0.72rem;text-transform:uppercase;color:var(--text-muted);font-weight:600">
-                                            📊 Query Execution Result (DuckDB Live)
+                                            Query Execution Result (DuckDB Live)
                                         </div>
                                         <div id="chat-data-table-container" style="overflow-x:auto"></div>
                                     </div>
@@ -650,7 +620,6 @@
                         </div>
                     </div>
                 </div>
-
             </section>
 
         </div><!-- /screen-wrap -->

@@ -1,4 +1,4 @@
-"""Reconciler Agent: Resolves disagreements across agents and prevents PII data leakage."""
+"""Reconciler Pipeline: Deterministically resolves disagreements across enrichment outputs and prevents PII leakage."""
 
 from pydantic import BaseModel, Field
 
@@ -25,7 +25,7 @@ class ReconciledEnrichment(BaseModel):
     sensitivity_level: str
     glossary_term: str
     suggested_rules_count: int
-    overall_confidence: float
+    overall_confidence: float | None = None
     can_auto_write: bool
     flags: list[ReconciliationFlag] = Field(default_factory=list)
     reconciled_evidence: list[str] = Field(default_factory=list)
@@ -40,7 +40,7 @@ class EnrichmentReconciler:
         glossary: GlossaryMappingResult,
         quality: QualityProposalResult,
     ) -> ReconciledEnrichment:
-        """Reconcile multi-agent outputs, enforce safety gates, and resolve conflicts."""
+        """Reconcile enrichment outputs, enforce deterministic safety gates, and resolve conflicts."""
         flags: list[ReconciliationFlag] = []
         can_auto_write = True
         final_description = desc.description
@@ -78,18 +78,32 @@ class EnrichmentReconciler:
             clf.pii_type = "POSTAL_CODE" if "ZIP_PATTERN" in profile.detected_patterns else "SENSITIVE"
             can_auto_write = False
 
-        # 3. Low Confidence Gate
-        min_conf = min(desc.confidence, clf.confidence, glossary.confidence, quality.confidence)
-        if min_conf < 0.80:
+        # 3. Low Confidence Gate (only evaluate measured confidences; missing means null)
+        core_confs = [c for c in (desc.confidence, clf.confidence, glossary.confidence) if c is not None]
+        all_confs = [c for c in (desc.confidence, clf.confidence, glossary.confidence, quality.confidence) if c is not None]
+
+        if not core_confs:
             flags.append(
                 ReconciliationFlag(
                     flag_type="LOW_CONFIDENCE",
                     severity="WARNING",
-                    description=f"Agent confidence ({min_conf}) below auto-write threshold 0.80.",
+                    description="Enrichment confidence is missing (null); cannot auto-write.",
                     action_taken="Queued for data steward review.",
                 )
             )
             can_auto_write = False
+        else:
+            min_conf = min(all_confs)
+            if min_conf < 0.80:
+                flags.append(
+                    ReconciliationFlag(
+                        flag_type="LOW_CONFIDENCE",
+                        severity="WARNING",
+                        description=f"Enrichment confidence ({min_conf}) below auto-write threshold 0.80.",
+                        action_taken="Queued for data steward review.",
+                    )
+                )
+                can_auto_write = False
 
         # Aggregate evidence
         combined_evidence = (
@@ -99,7 +113,7 @@ class EnrichmentReconciler:
             + [f"[Quality] {e}" for e in quality.evidence[:1]]
         )
 
-        overall_conf = round((desc.confidence + clf.confidence + glossary.confidence + quality.confidence) / 4.0, 3)
+        overall_conf = round(sum(all_confs) / len(all_confs), 3) if all_confs else None
 
         return ReconciledEnrichment(
             table_name=profile.table_name,

@@ -1,6 +1,7 @@
-"""Describer Agent: Generates structured business descriptions with confidence and evidence.
+"""Describer Pipeline & LLM Agent: Generates structured business descriptions with confidence and evidence.
 
-Provides both an LLM-powered agent with schema validation and a heuristic baseline agent.
+Provides both an LLM-powered agent (where an LLM decides) with schema validation
+and a deterministic rule-based heuristic pipeline.
 """
 
 from pydantic import BaseModel, Field
@@ -11,15 +12,15 @@ from cforge.llm.client import LLMAuthenticationError, LLMClient
 
 class DescriptionResult(BaseModel):
     description: str = Field(description="Clear business description of what the column stores.")
-    confidence: float = Field(ge=0.0, le=1.0, description="Confidence score between 0.0 and 1.0.")
+    confidence: float | None = Field(default=None, ge=0.0, le=1.0, description="Confidence score between 0.0 and 1.0.")
     evidence: list[str] = Field(description="List of verifiable facts grounding this description.")
     reasoning: str = Field(description="Step-by-step rationale linking evidence to description.")
 
 
-class HeuristicDescriberAgent:
-    """Keyword & rule-based baseline describer agent."""
+class HeuristicDescriberPipeline:
+    """Deterministic keyword & rule-based baseline describer pipeline."""
 
-    def __init__(self, model_name: str = "heuristic-rule-baseline"):
+    def __init__(self, model_name: str = "heuristic-rule-pipeline"):
         self.model_name = model_name
 
     def describe(self, profile: ColumnProfile, lineage_upstream: list[str] | None = None) -> DescriptionResult:
@@ -141,18 +142,18 @@ Generate the structured business description adhering to the schema.
         return response.parsed
 
 
-class DescriberAgent:
-    """Facade Describer Agent with configurable execution mode ('auto', 'llm', 'heuristic')."""
+class DescriberPipeline:
+    """Router between deterministic describer pipeline and LLMDescriberAgent ('auto', 'llm', 'heuristic')."""
 
     def __init__(self, model_name: str = "cforge-describer-v1", mode: str = "heuristic"):
         self.model_name = model_name
         self.mode = mode
-        self.heuristic_agent = HeuristicDescriberAgent(model_name)
+        self.heuristic_pipeline = HeuristicDescriberPipeline(model_name)
         self.llm_agent = LLMDescriberAgent()
 
     def describe(self, profile: ColumnProfile, lineage_upstream: list[str] | None = None) -> DescriptionResult:
         if self.mode == "heuristic":
-            return self.heuristic_agent.describe(profile, lineage_upstream)
+            return self.heuristic_pipeline.describe(profile, lineage_upstream)
 
         if self.mode == "llm":
             return self.llm_agent.describe(profile, lineage_upstream)
@@ -161,6 +162,6 @@ class DescriberAgent:
         try:
             return self.llm_agent.describe(profile, lineage_upstream)
         except LLMAuthenticationError:
-            return self.heuristic_agent.describe(profile, lineage_upstream)
+            return self.heuristic_pipeline.describe(profile, lineage_upstream)
         except Exception:
-            return self.heuristic_agent.describe(profile, lineage_upstream)
+            return self.heuristic_pipeline.describe(profile, lineage_upstream)

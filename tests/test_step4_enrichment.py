@@ -1,13 +1,13 @@
-"""Test Suite for Step 4: Multi-Agent Grounded Enrichment."""
+"""Test Suite for Step 4: Grounded Enrichment Pipelines & Reconciler."""
 
-from cforge.enrichment.classifier import ClassificationResult, ClassifierAgent
-from cforge.enrichment.describer import DescriberAgent, DescriptionResult
-from cforge.enrichment.glossary_mapper import GlossaryMapperAgent, GlossaryMappingResult
-from cforge.enrichment.orchestrator import MultiAgentOrchestrator
+from cforge.enrichment.classifier import ClassificationResult, ClassifierPipeline
+from cforge.enrichment.describer import DescriberPipeline, DescriptionResult
+from cforge.enrichment.glossary_mapper import GlossaryMapperPipeline, GlossaryMappingResult
+from cforge.enrichment.orchestrator import EnrichmentPipeline
 from cforge.enrichment.profiler import ColumnProfile, EstateProfiler
 from cforge.enrichment.quality_proposer import (
     QualityProposalResult,
-    QualityProposerAgent,
+    QualityProposerPipeline,
 )
 from cforge.enrichment.reconciler import EnrichmentReconciler
 
@@ -28,33 +28,52 @@ def test_statistical_profiler_on_real_tables():
     assert profile.cardinality_ratio <= 1.0
 
 
-def test_agent_structured_outputs_and_confidence():
-    """Verify all agents produce validated Pydantic models with confidence and evidence."""
+def test_pipeline_structured_outputs_and_confidence():
+    """Verify enrichment pipelines produce validated Pydantic models with confidence and evidence."""
     profiler = EstateProfiler()
     profile = profiler.profile_column("fct_orders", "grand_total_brl")
 
-    describer = DescriberAgent()
+    describer = DescriberPipeline()
     desc = describer.describe(profile)
     assert isinstance(desc, DescriptionResult)
-    assert 0.0 <= desc.confidence <= 1.0
+    assert desc.confidence is not None and 0.0 <= desc.confidence <= 1.0
     assert len(desc.evidence) > 0
     assert any(k in desc.description.lower() for k in ["currency", "monetary", "brl", "real", "amount"])
 
-    classifier = ClassifierAgent()
+    classifier = ClassifierPipeline()
     clf = classifier.classify(profile)
     assert isinstance(clf, ClassificationResult)
-    assert 0.0 <= clf.confidence <= 1.0
+    assert clf.confidence is not None and 0.0 <= clf.confidence <= 1.0
     assert len(clf.evidence) > 0
 
-    glossary = GlossaryMapperAgent()
+    glossary = GlossaryMapperPipeline()
     gloss = glossary.map_term(profile)
     assert isinstance(gloss, GlossaryMappingResult)
     assert gloss.term_name == "Order Grand Total"
 
-    proposer = QualityProposerAgent()
+    proposer = QualityProposerPipeline()
     qual = proposer.propose_rules(profile)
     assert isinstance(qual, QualityProposalResult)
     assert len(qual.suggested_rules) > 0
+
+
+def test_quality_proposer_missing_rules_returns_null_confidence():
+    """Verify missing confidence returns None rather than a hardcoded default."""
+    profile = ColumnProfile(
+        table_name="empty_tbl",
+        column_name="unknown_col",
+        data_type="VARCHAR",
+        total_rows=0,
+        null_count=0,
+        null_percentage=0.0,
+        distinct_count=0,
+        cardinality_ratio=0.0,
+        is_unique=False,
+    )
+    proposer = QualityProposerPipeline()
+    qual = proposer.propose_rules(profile)
+    assert qual.suggested_rules == []
+    assert qual.confidence is None
 
 
 def test_reconciler_catches_pii_sample_leakage():
@@ -95,7 +114,7 @@ def test_reconciler_catches_pii_sample_leakage():
         confidence=0.95,
         evidence=["Test"],
     )
-    qual = QualityProposalResult(column_name="customer_id", suggested_rules=[], confidence=0.9, evidence=[])
+    qual = QualityProposalResult(column_name="customer_id", suggested_rules=[], confidence=None, evidence=[])
 
     reconciler = EnrichmentReconciler()
     reconciled = reconciler.reconcile(profile, leaky_desc, clf, gloss, qual)
@@ -107,15 +126,13 @@ def test_reconciler_catches_pii_sample_leakage():
 
 
 def test_full_estate_enrichment_one_command():
-    """Verify full estate enrichment in one command with cost and time summary."""
-    orchestrator = MultiAgentOrchestrator()
-    # Enrich key marts & staging tables
-    summary = orchestrator.enrich_estate(limit_tables=["stg_customers", "stg_orders", "dim_customers", "fct_orders"])
+    """Verify deterministic enrichment pipeline runs across estate tables with honest null LLM cost."""
+    pipeline = EnrichmentPipeline()
+    summary = pipeline.enrich_estate(limit_tables=["stg_customers", "stg_orders", "dim_customers", "fct_orders"])
 
     assert summary.total_columns_enriched >= 20
-    assert summary.total_cost_usd > 0.0
+    assert summary.total_cost_usd is None
+    assert summary.total_tokens is None
     assert summary.total_latency_seconds >= 0.0
     assert "columns" in summary.summary_message
-    assert "$" in summary.summary_message
-    assert "minutes" in summary.summary_message
     print(f"\nProof: {summary.summary_message}")

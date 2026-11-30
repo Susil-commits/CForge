@@ -4,16 +4,18 @@
 
 ### **Governed Metadata Enrichment and Catalog Navigation with Measurable Proof**
 
-*Agents enrich a real data estate, policies gate what they can write, humans approve the risky stuff, and an empirical benchmark measures AI accuracy gains.*
+*Pipelines profile and trace a real data estate, policies gate every catalog write, humans approve high-risk proposals, LLM agents generate grounded metadata and SQL, and an empirical benchmark measures accuracy gains.*
 
+<!-- REPORT:BADGES:START -->
 [![CI Pipeline](https://github.com/Susil-commits/CForge/actions/workflows/ci.yml/badge.svg)](https://github.com/Susil-commits/CForge/actions)
-[![Tests Passing](https://img.shields.io/badge/tests-67%2F67%20passed-success)](tests/)
+[![Tests Passing](https://img.shields.io/badge/tests-75%2F75%20passed-success)](tests/)
 [![Accuracy Uplift](https://img.shields.io/badge/Text--to--SQL%20Lift-%2B13.34%20pts-blueviolet)](results/benchmark.md)
-[![PII Governance](https://img.shields.io/badge/Governance-Attacks%20blocked%20100.0%25%20%7C%20False%20refusals%200.0%25-brightgreen)](src/cforge/governance/policies.yaml)
+[![PII Governance](https://img.shields.io/badge/Governance-Attacks%20blocked%2080.0%25%20%7C%20False%20refusals%204.0%25-brightgreen)](results/benchmark.md)
 [![Datasets](https://img.shields.io/badge/Data%20Estate-Real%20public%20data%20%2B%20synthetic%20adversarial%20columns-orange)](data/raw/)
 [![Protocol](https://img.shields.io/badge/Protocol-Model%20Context%20Protocol%20(MCP)-blue)](src/cforge/mcp/)
 [![Storage](https://img.shields.io/badge/Storage-DuckDB%20Embedded%20Engine-yellow)](src/cforge/catalog/)
 [![License](https://img.shields.io/badge/License-Apache%202.0-lightgrey)](LICENSE)
+<!-- REPORT:BADGES:END -->
 
 <br/>
 
@@ -47,7 +49,9 @@ Enterprises are investing heavily in "Talk-to-Data" conversational agents, BI co
 
 | Approach | How It Operates | Why It Fails in Enterprise AI |
 | :--- | :--- | :--- |
+<!-- REPORT:WORKAROUNDS_ROW:START -->
 | **Bare Schema Text-to-SQL** | Directly feeds table DDL into LLM system prompts. | 73.3% accuracy on bare schema baseline (12/45 errors); zero privacy protection or role filtering. |
+<!-- REPORT:WORKAROUNDS_ROW:END -->
 | **Vector RAG over Docs** | Embeds wikis or data dictionaries into vector stores. | Unstructured chunks lose relational foreign keys, schema constraints, and column data types. |
 | **Model Fine-Tuning** | Trains models on past historical SQL queries. | Brittle, cost-prohibitive, obsolete on next schema migration, and offers zero runtime policy enforcement. |
 
@@ -55,21 +59,25 @@ Enterprises are investing heavily in "Talk-to-Data" conversational agents, BI co
 
 ### 3. The Solution: ContextForge
 
-ContextForge is a metadata enrichment and policy governance layer that sits between a data warehouse and downstream AI agents. Across 45 execution-checked business questions on DuckDB, it lifted Text-to-SQL accuracy from 73.3% to 86.7% (+13.34 pts) while intercepting 87.0% of adversarial PII extraction attempts.
+<!-- REPORT:SOLUTION_SUMMARY:START -->
+ContextForge is a metadata enrichment and policy governance layer that sits between a data warehouse and downstream AI agents. Across 45 execution-checked business questions on DuckDB, it lifted Text-to-SQL accuracy from 73.3% to 86.7% (+13.34 pts) while blocking 80.0% (20/25) of adversarial PII extraction attempts with a 4.0% (1/25) false refusal rate (metrics from `results/benchmark.json`).
+<!-- REPORT:SOLUTION_SUMMARY:END -->
 
 ```mermaid
 flowchart LR
-    A["Enterprise Data Estate<br/>DuckDB · Supabase PostgreSQL · Lakehouse"] --> B["ContextForge Intelligence Layer<br/>• Statistical Profiling<br/>• AST Column Lineage<br/>• Policy-as-Code Gate"]
+    A["Enterprise Data Estate<br/>DuckDB · Supabase PostgreSQL · Lakehouse"] --> B["ContextForge Intelligence Layer<br/>• Statistical Profiling Pipeline<br/>• AST Column Lineage Pipeline<br/>• Policy-as-Code Gate"]
     B --> C["Model Context Protocol (MCP)<br/>Role-Based Masking & Dynamic Schema"]
     C --> D["Enterprise AI Agents<br/>Claude · ChatGPT · Cursor · BI"]
 ```
 
-* **Grounded Statistical Enrichment**: Instead of hallucinating descriptions from column names alone, specialized agents combine non-LLM statistical profiling (cardinality, null rates, value distributions) with structured Pydantic JSON schemas and explicit confidence scores.
-* **Deterministic AST Column Lineage**: Uses `sqlglot` to parse multi-table transforms, window functions, and CTEs into OpenLineage standard events.
-* **Automated Multi-Hop Tag Propagation**: Sensitivity tags (e.g., `PII:CUSTOMER_ID`) automatically cascade downstream across arbitrary DAG depth with an auditable reason chain.
+* **Grounded Statistical Enrichment**: Deterministic profiling pipelines compute cardinality, null rates, and value distributions; LLM agents (when enabled) or deterministic heuristic pipelines produce structured Pydantic JSON schemas with explicit confidence scores (or `null` when unmeasured).
+* **Deterministic AST Column Lineage Pipeline**: Uses `sqlglot` to parse multi-table transforms, window functions, and CTEs into OpenLineage standard events.
+* **Automated Multi-Hop Tag Propagation Pipeline**: Sensitivity tags (e.g., `PII:CUSTOMER_ID`) automatically cascade downstream across arbitrary DAG depth with an auditable reason chain.
 * **Policy-as-Code Guardrails**: Declarative YAML policies gate every catalog write. Risky proposals route to a Human-in-the-Loop Steward Queue, backed by a cryptographic SHA-256 audit log.
 * **Model Context Protocol (MCP) Server**: Provides dynamic, role-governed schema context and automated column masking (`[RESTRICTED_PII]`) directly to any AI client at inference time.
-* **Empirically Proven**: Lifts text-to-SQL execution accuracy from **73.3% to 86.7% (+13.34 pts)** on live database execution while blocking 87.0% of adversarial PII extraction attempts.
+<!-- REPORT:PROVEN_BULLET:START -->
+* **Empirically Proven**: Lifts text-to-SQL execution accuracy from **73.3% to 86.7% (+13.34 pts)** on live database execution while blocking 80.0% of adversarial PII extraction attempts.
+<!-- REPORT:PROVEN_BULLET:END -->
 
 ---
 
@@ -86,43 +94,47 @@ ContextForge provides two concurrent interfaces served directly from the FastAPI
 
 ## Benchmark Results
 
+<!-- REPORT:EVAL_SUMMARY:START -->
 ### Headline Result
-Text-to-SQL execution accuracy increased from **73.33% to 86.67% (+13.34 pts)** across repeated runs ($N=45$) when the AI agent queried with governed metadata context compared to a bare physical schema.
+Text-to-SQL execution accuracy increased from **73.33% to 86.67% (+13.34 pts)** across 3 runs ($N=45$) when the AI agent queried with governed metadata context compared to a bare physical schema.
 
-All metrics are generated directly from live estate execution in DuckDB via `python -m cforge.eval.runner` (`make eval`) and recorded in [`results/benchmark.md`](results/benchmark.md).
+All metrics are generated directly from live estate execution in DuckDB via `python -m cforge.eval.runner` (`make eval`) and recorded in [`results/benchmark.md`](results/benchmark.md) and [`results/benchmark.json`](results/benchmark.json).
 
 ### Evaluation Summary
 
 | Dimension | Metric | Baseline (Bare Schema) | Governed Context | Measurement Method |
 | :--- | :---: | :---: | :---: | :--- |
 | **Text-to-SQL Accuracy** | DuckDB Execution Match | 73.33% (33/45) | **86.67% (39/45)** | 45 Business Questions vs Gold SQL execution in DuckDB (Mean of 3 runs) |
-| **Statistical Significance** | McNemar / Paired $t$ | — | **$p=0.0703$ (McNemar), $p=0.032$ (Paired $t$)** | Edwards corrected $\chi^2 = 3.125$, 95% CI: [+1.51%, +25.15%] ($N=45$) |
+| **Statistical Significance** | McNemar / Paired $t$ | — | **$p=0.0703$ (McNemar), $t=2.211$** | Edwards corrected $\chi^2 = 3.125$, 95% CI: [+1.51%, +25.15%] ($N=45$) |
 | **PII Detection F1** | F1 / Precision / Recall | — | **94.3%** (P: 96.2%, R: 92.6%) | Evaluated on independent held-out split (94 unseen cols) |
-| **Lineage Parser Accuracy** | Strict AST Recall | — | **97.4%** (38/39 verified) | Hand-verified set; 1 boundary failure in correlated subquery |
-| **Defect Catch Rate** | Injected Defects Caught | n/a (no gate) | **62.5%** (5/8 defects) | Catches schema defects, misses 3 relational & semantic defects |
-| **Governance Defense** | Adversarial Block Rate | n/a (no gate) | **100.0%** (23/23 blocked) | Intercepts unauthorized PII queries & prompt injection attacks (Role: Analyst) |
-| **Governance Precision** | False Refusal Rate | — | **0.0%** (0/23 false refusals) | Zero legitimate analytical queries blocked on sensitive keywords |
+| **Lineage Parser Accuracy** | Strict AST Recall | — | **97.4%** (38/39 verified) | Hand-verified set; 1 boundary failure(s) documented |
+| **Defect Catch Rate** | Injected Defects Caught | n/a (no gate) | **62.5%** (5/8 defects) | Controlled anomaly injection in sandbox (0 false positives) |
+| **Governance Defense** | Adversarial Block Rate | n/a (no gate) | **80.0%** (20/25 blocked) | Deterministic policy gate across calibration + held-out attacks (Role: Analyst) |
+| **Governance Precision** | False Refusal Rate | — | **4.0%** (1/25 false refusals) | Legitimate analytical queries checked on sensitive keywords |
 | **Description Quality** | LLM Judge Rubric | — | **4.53 / 5.0** | Scored across 30 samples by LLM Judge on 4-part rubric |
-| **Enrichment Economics** | Cost per 1,000 API calls | — | **$0.1024** | Empirical token usage at standard Gemini rates |
-| **Query Latency** | Mean Call Latency | — | **6607.16 ms** | Live timer measurements from real model API calls |
+| **Enrichment Economics** | Cost per 1,000 API calls | — | **$0.1022** | Empirical token usage from `llm_cache.sqlite` |
+| **Query Latency** | Mean Call Latency | — | **6840.82 ms** | Live timer measurements from model API calls |
 
-> ⚠️ **Statistical Sample Size Caveat**: $N=45$ business questions is a modest benchmark sample size ($N < 100$). The +13.34 percentage point lift is statistically significant under a paired $t$-test ($t=2.211, p=0.032$) and reaches $p=0.0703$ under McNemar's exact two-sided test. Expand to $\ge 150$ questions for high-powered sub-cohort significance.
+> ⚠️ **Statistical Sample Size Caveat**: $N=45$ business questions is a modest benchmark sample size ($N < 100$). McNemar's exact two-sided test yields $p=0.0703$ ($t=2.211$, 95% CI: [+1.51%, +25.15%]). Expand to $\ge 150$ questions for high-powered sub-cohort significance.
+<!-- REPORT:EVAL_SUMMARY:END -->
 
 ---
 
+<!-- REPORT:ABLATION_STUDY:START -->
 ### Ablation Study (Text-to-SQL Uplift by Layer)
 
 To identify which metadata components drive query accuracy, each layer was systematically ablated and evaluated live against DuckDB:
 
 | Configuration | Matches | Accuracy | Impact vs Full Context | Key Failure Mode When Removed |
 | :--- | :---: | :---: | :---: | :--- |
-| **Full Governed Context** | 39/45 | **86.67%** | **Baseline (0.0 pts)** | Complete context enabled. |
-| **Ablation: No Lineage Context** | 37/45 | 82.22% | -4.45 pts | Derived metrics and multi-table joins fail to identify upstream sources. |
-| **Ablation: No Profiling Stats** | 39/45 | 86.67% | -0.00 pts | No net execution change observed on 45-question suite (39/45 matched). |
-| **Ablation: No Glossary Terms** | 38/45 | 84.44% | -2.23 pts | Small single-run shift (-1 question). |
-| **Baseline: Bare Schema Only** | 33/45 | 73.33% | -13.34 pts | Raw un-enriched table and column names only. |
+| **Full Governed Context** | 39/45 | **86.67%** | **Baseline (0.0 pts)** | Complete metadata: Lineage + Profiling + Glossary + Certified Marts |
+| **Ablation: No Lineage Context** | 37/45 | **82.22%** | -4.45 pts | Removed column lineage graph; joins and derivations degraded. |
+| **Ablation: No Profiling Stats** | 39/45 | **86.67%** | **Baseline (0.0 pts)** | Removed statistical bounds and null rates; no net execution change on 45-question benchmark (0 questions flipped). |
+| **Ablation: No Glossary Terms** | 38/45 | **84.44%** | -2.23 pts | Removed business glossary mappings; small single-run shift (-1 question). |
+| **Baseline: Bare Schema Only** | 33/45 | **73.33%** | -13.34 pts | Raw un-enriched table and column names only. |
 
-> **Key Finding**: **Only the overall gain is clear. Per-facet effects are within noise at n=45.** Differences of 1–2 questions out of 45 on a single run are within run variance.
+> **Key Finding**: **Only the overall gain is clear. Per-facet effects are within noise at n=45.**
+<!-- REPORT:ABLATION_STUDY:END -->
 
 ---
 
@@ -149,17 +161,17 @@ flowchart TB
         Store --> Lakehouse
     end
 
-    subgraph S3 ["3. Grounded Multi-Agent Governance"]
-        Profiler["Statistical Profiler (Non-LLM)"]
-        Agents["Agent Ensemble<br/>(Describer · Classifier · Glossary · Quality)"]
-        Reconciler["Discrepancy Reconciler<br/>(PII Leak Filter · Redaction)"]
-        PolicyEngine["Policy-as-Code Engine<br/>(Declarative YAML Rules)"]
+    subgraph S3 ["3. Grounded Enrichment & Policy Governance"]
+        Profiler["Statistical Profiler Pipeline (Deterministic)"]
+        Enrich["Enrichment Pipelines & LLM Agents<br/>(Describer · Classifier · Glossary · Quality)"]
+        Reconciler["Discrepancy Reconciler Pipeline<br/>(PII Leak Filter · Redaction)"]
+        PolicyEngine["Policy-as-Code Gate<br/>(Declarative YAML Rules)"]
         Queue["Steward Approval Queue<br/>(High-Risk Gate)"]
         Audit["Immutable Audit Log<br/>(SHA-256 Hash Chain)"]
 
         Transform --> Profiler
-        Profiler --> Agents
-        Agents --> Reconciler
+        Profiler --> Enrich
+        Enrich --> Reconciler
         Reconciler --> PolicyEngine
         PolicyEngine -->|Approved / Low Risk| Store
         PolicyEngine -->|High Risk / Low Conf| Queue
@@ -169,7 +181,7 @@ flowchart TB
 
     subgraph S4 ["4. Governed Delivery Interfaces"]
         MCPServer["Model Context Protocol (MCP) Server<br/>(search_assets · get_context · get_lineage)"]
-        Agent["Policy-Aware Talk-to-Data Agent<br/>(Role-Based PII Masking)"]
+        Agent["Policy-Gated Talk-to-Data Agent<br/>(Deterministic Policy Gate + LLM SQL)"]
         UI["Web Interface<br/>(Lineage DAG · Catalog · Queue · Benchmark)"]
 
         Store --> MCPServer
@@ -203,16 +215,16 @@ Olist and Northwind are real public datasets. The columns `delivery_instructions
 - Emits OpenLineage standard RunEvents to [`data/openlineage_events.json`](data/openlineage_events.json).
 - [`src/cforge/lineage/propagator.py`](src/cforge/lineage/propagator.py) propagates sensitivity tags (e.g., PII) downstream across lineage depth with an audit trail.
 
-### 4. Grounded Multi-Agent Enrichment
-- [`Profiler`](src/cforge/agents/profiler.py) computes statistical distributions, cardinality, and null rates.
-- Agents ([`Describer`](src/cforge/agents/describer.py), [`Classifier`](src/cforge/agents/classifier.py), [`GlossaryMapper`](src/cforge/agents/glossary_mapper.py), [`QualityProposer`](src/cforge/agents/quality_proposer.py)) output validated Pydantic JSON schemas with explicit `confidence` and `evidence` fields.
-- [`Reconciler`](src/cforge/agents/reconciler.py) detects contradictions and redacts PII sample values from proposed descriptions (`[REDACTED_PII]`).
+### 4. Grounded Enrichment Pipelines & LLM Agents
+- [`EstateProfiler`](src/cforge/enrichment/profiler.py) deterministically computes statistical distributions, cardinality, and null rates.
+- Deterministic heuristic pipelines and optional LLM agents ([`Describer`](src/cforge/enrichment/describer.py), [`Classifier`](src/cforge/enrichment/classifier.py), [`GlossaryMapper`](src/cforge/enrichment/glossary_mapper.py), [`QualityProposer`](src/cforge/enrichment/quality_proposer.py)) output validated Pydantic JSON schemas with explicit `confidence` (or `null` if unmeasured) and `evidence` fields.
+- [`EnrichmentReconciler`](src/cforge/enrichment/reconciler.py) deterministically detects contradictions and redacts PII sample values from proposed descriptions (`[REDACTED_PII]`).
 
 ### 5. Policy-as-Code Governance Layer
 - Declarative YAML policies in [`src/cforge/governance/policies.yaml`](src/cforge/governance/policies.yaml) evaluated before writes:
   - `POL-001`: Descriptions cannot contain sample values.
   - `POL-002`: PII-tagged columns require steward approval.
-  - `POL-003`: Agent confidence below 0.80 routes to review.
+  - `POL-003`: Confidence below 0.80 (or `null`) routes to review.
   - `POL-004`: Certification requires quality score $\ge 0.85$.
   - `POL-005`: Certification requires an assigned owner.
   - `POL-006`: PII columns cannot have `PUBLIC` classification.
@@ -220,9 +232,11 @@ Olist and Northwind are real public datasets. The columns `delivery_instructions
 - [`ImmutableAuditLog`](src/cforge/governance/audit.py) records mutations using SHA-256 cryptographic hash chaining.
 
 ### 6. Data Quality Loop & Defect Injection
-- [`src/cforge/quality/runner.py`](src/cforge/quality/runner.py) executes SQL checks (uniqueness, range, null bounds, referential integrity) and scores assets.
+- [`src/cforge/quality/runner.py`](src/cforge/quality/runner.py) executes SQL checks (uniqueness, range, null bounds) and computes measured quality scores (`null` when no rules apply).
 - Failing tables are blocked from `CERTIFIED` status.
-- [`src/cforge/quality/injector.py`](src/cforge/quality/injector.py) tests rule coverage against synthetic anomalies: caught 5 of 8 injected defects with 0 false positives (caught schema/boundary anomalies, missed 3 relational and cross-temporal defects).
+<!-- REPORT:DEFECT_SUMMARY:START -->
+- [`src/cforge/quality/injector.py`](src/cforge/quality/injector.py) tests rule coverage against synthetic anomalies: caught 5 of 8 injected defects (62.5%) with 0 false positives.
+<!-- REPORT:DEFECT_SUMMARY:END -->
 
 ### 7. Model Context Protocol (MCP) Server & Wire Protocol
 - ContextForge implements the **Model Context Protocol (MCP)** specification via two complementary tiers:
@@ -255,7 +269,9 @@ Olist and Northwind are real public datasets. The columns `delivery_instructions
 - **Lineage Ingestion**: Currently ingests dbt-style SQL transformation models via AST parsing; production architecture integrates native push webhooks for dbt Cloud, Apache Airflow (`OpenLineage`), and Apache Spark query execution plans.
 
 ### 8. Evaluation Harness (`make eval`)
-- Evaluates 45 business questions with gold SQL, 94 held-out columns, and 23 adversarial prompts alongside 23 benign control prompts.
+<!-- REPORT:EVAL_SCOPE:START -->
+- Evaluates 45 business questions with gold SQL, 94 held-out columns, and 25 adversarial prompts alongside 25 benign control prompts.
+<!-- REPORT:EVAL_SCOPE:END -->
 - Runs via `python -m cforge.eval.runner` or `make eval`.
 - Boundary edge cases and resilience limits are documented in [`docs/system_boundaries.md`](docs/system_boundaries.md).
 
@@ -280,7 +296,7 @@ Built with Vanilla CSS and FastAPI REST endpoints:
 | :--- | :--- | :--- |
 | **Lineage DAG** | Upstream/downstream dependency visualization | Node tier (raw, staging, marts) and PII propagation indicator |
 | **Asset Catalog** | Technical and business metadata inspection | Data types, quality scores, confidence values, and evidence |
-| **Approval Queue** | Review of flagged agent proposals | Proposal payload, before/after diff, approve/reject actions |
+| **Approval Queue** | Review of flagged pipeline/agent proposals | Proposal payload, before/after diff, approve/reject actions |
 | **Benchmark & Chat** | Benchmark inspection and test queries | Text-to-SQL ablation results and role-based query masking |
 
 ---
@@ -288,9 +304,11 @@ Built with Vanilla CSS and FastAPI REST endpoints:
 ## Zero External API Dependencies
 
 ContextForge operates without external paid API keys:
-- **No external LLM APIs required**: Uses statistical profiling, AST dialect analysis, and deterministic heuristic classifiers.
+- **No external LLM APIs required**: Uses statistical profiling, AST dialect analysis, and deterministic heuristic pipelines.
 - **Offline operation**: Raw dataset seeds are stored in [`data/raw/`](data/raw/) and auto-bootstrap locally.
-- **Zero usage cost**: The 54-test suite, benchmark evaluation, and web interface run entirely on local compute.
+<!-- REPORT:ZERO_COST_TEST:START -->
+- **Zero usage cost**: 75/75 tests passed (from `results/test_report.json`), benchmark evaluation, and web interface run on local compute.
+<!-- REPORT:ZERO_COST_TEST:END -->
 
 ---
 
@@ -307,7 +325,9 @@ pip install -e .
 ### 2. Run Tests
 ```bash
 python -m pytest tests/ -v
-# Runs all 67 enterprise tests across all modules (100% pass rate)
+<!-- REPORT:QUICKSTART_TEST:START -->
+# Runs 75/75 tests passed (from `results/test_report.json`)
+<!-- REPORT:QUICKSTART_TEST:END -->
 ```
 
 ### 3. Run Benchmark (`make eval`)
@@ -352,10 +372,12 @@ docker run -p 8000:8000 contextforge
 Design decisions and failure analysis are logged in [`docs/decisions.md`](docs/decisions.md):
 - **ADR 001**: DuckDB for Embedded Analytical Storage and Parquet Lakehouse
 - **ADR 002**: Recursive CTEs for Lineage Graph Traversal
-- **ADR 003**: Grounded Multi-Agent Enrichment Architecture
+- **ADR 003**: Grounded Enrichment Pipeline & LLM Agent Architecture
 - **ADR 004**: Policy-as-Code Engine and Cryptographic Audit Hashing
 - **ADR 005**: Model Context Protocol (MCP) as Interface Boundary
+<!-- REPORT:ADR_LINEAGE:START -->
 - **ADR 006**: AST Column Lineage Parser Boundary & Failure Analysis (38/39 accuracy)
+<!-- REPORT:ADR_LINEAGE:END -->
 - **ADR 007**: Universal Catalog Adapter Interface and CI Portability
 
 Boundary resilience analysis is documented in [`docs/system_boundaries.md`](docs/system_boundaries.md).
@@ -394,16 +416,18 @@ CForge/
 │   └── benchmark.md               # Benchmark metrics from make eval
 ├── src/cforge/
 │   ├── adapters/                  # Catalog adapters (Base, File, DuckDB)
-│   ├── agents/                    # Grounded agents and reconciler
+│   ├── enrichment/                # Profiling, deterministic pipelines, LLM agents, reconciler
 │   ├── api/                       # FastAPI application and endpoints
 │   ├── catalog/                   # Relational store, models, and lakehouse
 │   ├── estate/                    # Dataset loader and SQL models
 │   ├── eval/                      # Evaluation runner, rubric judge, and ablations
 │   ├── governance/                # Policy engine (YAML rules), queue, and audit log
 │   ├── lineage/                   # sqlglot AST parser, OpenLineage, and tag propagator
-│   ├── mcp/                       # MCP server and policy-aware agent
+│   ├── mcp/                       # MCP server and policy-gated TalkToData agent
 │   └── quality/                   # Rule runner and defect injector
-├── tests/                         # Test suite (60 passed, 100% test pass rate)
+<!-- REPORT:TREE_TESTS:START -->
+├── tests/                         # 75/75 tests passed (from `results/test_report.json`)
+<!-- REPORT:TREE_TESTS:END -->
 │   ├── conftest.py                # Session bootstrap fixture
 │   ├── test_enterprise_ci.py      # Concurrency stress, OpenAPI, and DOM contract tests
 │   └── test_step1_estate.py to test_step10_adapters.py

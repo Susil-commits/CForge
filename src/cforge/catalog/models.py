@@ -24,10 +24,10 @@ class CertificationStatus(str, Enum):
 
 
 class TagSource(str, Enum):
+    PIPELINE = "PIPELINE"
     AGENT = "AGENT"
     HUMAN_STEWARD = "HUMAN_STEWARD"
     PROPAGATED = "PROPAGATED"
-    GOLD_STANDARD = "GOLD_STANDARD"
 
 
 class Asset(BaseModel):
@@ -40,7 +40,7 @@ class Asset(BaseModel):
     data_type: str | None = None
     owner: str | None = "Data Governance Guild"
     certification_status: CertificationStatus = CertificationStatus.DRAFT
-    quality_score: float = 1.0
+    quality_score: float | None = None
     version: int = 1
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
@@ -51,8 +51,8 @@ class Tag(BaseModel):
     asset_id: str
     tag_name: str
     tag_value: str | None = None
-    confidence: float = 1.0
-    source: TagSource = TagSource.AGENT
+    confidence: float | None = None
+    source: TagSource = TagSource.PIPELINE
     reason: str | None = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 

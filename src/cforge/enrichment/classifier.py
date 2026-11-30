@@ -1,6 +1,7 @@
-"""Classifier Agent: Classifies PII, regulatory sensitivity, and compliance tags.
+"""Classifier Pipeline & LLM Agent: Classifies PII, regulatory sensitivity, and compliance tags.
 
-Provides both an LLM-powered agent with schema validation and a heuristic baseline agent.
+Provides both an LLM-powered agent (where an LLM decides) with schema validation
+and a deterministic rule-based heuristic pipeline.
 """
 
 import re
@@ -17,15 +18,15 @@ class ClassificationResult(BaseModel):
         description="Specific PII classification category: CUSTOMER_ID, PERSON_NAME, EMAIL, PHONE_NUMBER, POSTAL_CODE, PHYSICAL_ADDRESS, FINANCIAL, CONFIDENTIAL_NOTES, NONE."
     )
     sensitivity_level: str = Field(description="Data sensitivity: PUBLIC, INTERNAL, CONFIDENTIAL, RESTRICTED.")
-    confidence: float = Field(ge=0.0, le=1.0, description="Confidence score.")
+    confidence: float | None = Field(default=None, ge=0.0, le=1.0, description="Confidence score if measured.")
     evidence: list[str] = Field(description="Grounded evidence supporting classification.")
     regulatory_domains: list[str] = Field(description="Relevant data privacy frameworks: LGPD, GDPR, PCI-DSS.")
 
 
-class HeuristicClassifierAgent:
-    """Keyword, regex, and rule-based baseline classifier agent."""
+class HeuristicClassifierPipeline:
+    """Deterministic keyword, regex, and rule-based classifier pipeline."""
 
-    def __init__(self, model_name: str = "heuristic-rule-baseline"):
+    def __init__(self, model_name: str = "heuristic-rule-pipeline"):
         self.model_name = model_name
 
     def classify(self, profile: ColumnProfile, upstream_tags: list[str] | None = None) -> ClassificationResult:
@@ -183,18 +184,18 @@ Classify this column adhering to the schema.
         return response.parsed
 
 
-class ClassifierAgent:
-    """Facade Classifier Agent with configurable execution mode ('auto', 'llm', 'heuristic')."""
+class ClassifierPipeline:
+    """Router between deterministic classification pipeline and LLMClassifierAgent ('auto', 'llm', 'heuristic')."""
 
     def __init__(self, model_name: str = "cforge-classifier-v1", mode: str = "heuristic"):
         self.model_name = model_name
         self.mode = mode
-        self.heuristic_agent = HeuristicClassifierAgent(model_name)
+        self.heuristic_pipeline = HeuristicClassifierPipeline(model_name)
         self.llm_agent = LLMClassifierAgent()
 
     def classify(self, profile: ColumnProfile, upstream_tags: list[str] | None = None) -> ClassificationResult:
         if self.mode == "heuristic":
-            return self.heuristic_agent.classify(profile, upstream_tags)
+            return self.heuristic_pipeline.classify(profile, upstream_tags)
 
         if self.mode == "llm":
             return self.llm_agent.classify(profile, upstream_tags)
@@ -202,6 +203,6 @@ class ClassifierAgent:
         try:
             return self.llm_agent.classify(profile, upstream_tags)
         except LLMAuthenticationError:
-            return self.heuristic_agent.classify(profile, upstream_tags)
+            return self.heuristic_pipeline.classify(profile, upstream_tags)
         except Exception:
-            return self.heuristic_agent.classify(profile, upstream_tags)
+            return self.heuristic_pipeline.classify(profile, upstream_tags)
