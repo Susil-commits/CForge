@@ -8,6 +8,7 @@ import json
 import math
 import re
 import statistics
+from decimal import Decimal
 from typing import Any
 
 import duckdb
@@ -25,8 +26,13 @@ def normalize_val(v: Any) -> str:
     """Normalize values for robust execution comparison."""
     if v is None:
         return "NULL"
-    if isinstance(v, (int, float)):
-        return f"{float(v):.2f}"
+    if isinstance(v, (int, float, Decimal)):
+        fval = float(v)
+        if math.isnan(fval):
+            return "NAN"
+        if math.isinf(fval):
+            return "INF" if fval > 0 else "-INF"
+        return f"{fval:.2f}"
     return str(v).strip().lower()
 
 
@@ -208,6 +214,17 @@ class TextToSQLEvaluator:
         self.client = LLMClient(model_name=model_name)
         self.bare_context = build_bare_schema_context(self.conn)
         self.enriched_context = build_enriched_context(self.conn)
+
+    def close(self) -> None:
+        """Close the underlying DuckDB connection cleanly."""
+        if getattr(self, "conn", None) is not None:
+            self.conn.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb) -> None:
+        self.close()
 
     def generate_sql(self, question: str, context: str) -> str:
         """Call LLM with given schema context to generate DuckDB SQL."""

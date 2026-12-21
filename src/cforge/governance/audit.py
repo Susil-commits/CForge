@@ -2,11 +2,15 @@
 
 import hashlib
 import json
+import logging
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel
+
+logger = logging.getLogger(__name__)
 
 
 class AuditRecord(BaseModel):
@@ -58,19 +62,24 @@ class ImmutableAuditLog:
         try:
             self.persistence_path.parent.mkdir(parents=True, exist_ok=True)
             data = [rec.model_dump() for rec in self.chain]
-            self.persistence_path.write_text(json.dumps(data, indent=2, default=str), encoding="utf-8")
-        except Exception:
-            pass
+            tmp_path = self.persistence_path.with_suffix(self.persistence_path.suffix + ".tmp")
+            tmp_path.write_text(json.dumps(data, indent=2, default=str), encoding="utf-8")
+            os.replace(tmp_path, self.persistence_path)
+        except Exception as exc:
+            logger.warning("Failed to persist audit chain to %s: %s", self.persistence_path, exc)
 
     def _load(self):
         try:
             raw = self.persistence_path.read_text(encoding="utf-8")
             data = json.loads(raw)
+            if not isinstance(data, list):
+                raise ValueError("Audit chain file root must be a JSON array.")
             self.chain = [AuditRecord.model_validate(item) for item in data]
             if not self.chain:
                 self._genesis()
                 self._save()
-        except Exception:
+        except Exception as exc:
+            logger.warning("Failed to load audit chain from %s (%s); reinitializing genesis.", self.persistence_path, exc)
             self.chain = []
             self._genesis()
             self._save()

@@ -25,25 +25,31 @@ class MetadataLakehouse:
         tables = ["assets", "tags", "glossary_terms", "asset_glossary_mappings", "lineage_edges", "asset_history"]
         exported: dict[str, Path] = {}
 
-        for table in tables:
-            parquet_path = self.lakehouse_dir / f"{table}.parquet"
-            escaped_path = str(parquet_path).replace("\\", "/")
-            store.conn.execute(f"COPY {table} TO '{escaped_path}' (FORMAT 'PARQUET');")
-            exported[table] = parquet_path
+        try:
+            for table in tables:
+                parquet_path = self.lakehouse_dir / f"{table}.parquet"
+                escaped_path = str(parquet_path).replace("\\", "/")
+                store.conn.execute(f"COPY {table} TO '{escaped_path}' (FORMAT 'PARQUET');")
+                exported[table] = parquet_path
+        finally:
+            store.close()
 
         return exported
 
     def query(self, sql_query: str) -> list[tuple]:
         """Execute analytical SQL query directly against the Parquet metadata lakehouse."""
         conn = duckdb.connect()
-        # Register views pointing directly to the Parquet files
-        for tbl in ["assets", "tags", "glossary_terms", "asset_glossary_mappings", "lineage_edges", "asset_history"]:
-            p_file = self.lakehouse_dir / f"{tbl}.parquet"
-            if p_file.exists():
-                escaped = str(p_file).replace("\\", "/")
-                conn.execute(f"CREATE OR REPLACE VIEW {tbl} AS SELECT * FROM read_parquet('{escaped}');")
+        try:
+            # Register views pointing directly to the Parquet files
+            for tbl in ["assets", "tags", "glossary_terms", "asset_glossary_mappings", "lineage_edges", "asset_history"]:
+                p_file = self.lakehouse_dir / f"{tbl}.parquet"
+                if p_file.exists():
+                    escaped = str(p_file).replace("\\", "/")
+                    conn.execute(f"CREATE OR REPLACE VIEW {tbl} AS SELECT * FROM read_parquet('{escaped}');")
 
-        return conn.execute(sql_query).fetchall()
+            return conn.execute(sql_query).fetchall()
+        finally:
+            conn.close()
 
     def query_certified_tables_with_pii_consumed_by_dashboards(self) -> list[dict[str, Any]]:
         """Answers: 'Which certified tables contain PII and are consumed by dashboards?'

@@ -5,6 +5,7 @@ Implements recursive CTEs for graph traversal and downstream impact analysis.
 """
 
 import json
+import logging
 import threading
 import uuid
 from pathlib import Path
@@ -13,6 +14,8 @@ from typing import Any
 import duckdb
 
 from cforge.config import ESTATE_DB_PATH, METADATA_DB_PATH, PROJECT_ROOT
+
+logger = logging.getLogger(__name__)
 
 
 class MetadataStore:
@@ -29,6 +32,17 @@ class MetadataStore:
         if auto_populate:
             self._ensure_populated()
 
+    def close(self) -> None:
+        """Close the underlying DuckDB connection safely."""
+        with self.lock:
+            self.conn.close()
+
+    def __enter__(self) -> "MetadataStore":
+        return self
+
+    def __exit__(self, exc_type, exc, tb) -> None:
+        self.close()
+
     def _ensure_populated(self):
         """Ensure catalog is populated if empty and estate exists."""
         try:
@@ -39,8 +53,8 @@ class MetadataStore:
 
                     init_duckdb_estate()
                 self.populate_from_estate()
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("MetadataStore auto-population skipped due to error: %s", exc)
 
     def _init_schema(self):
         """Create metadata relational tables."""
@@ -454,6 +468,7 @@ class MetadataStore:
 
     def get_downstream_lineage_recursive(self, root_asset_id: str, max_depth: int = 10) -> list[dict[str, Any]]:
         """Traverse downstream lineage graph using a recursive CTE."""
+        safe_depth = max(1, min(int(max_depth), 50))
         query = f"""
             WITH RECURSIVE downstream_graph AS (
                 -- Anchor member: direct targets of the root asset
@@ -477,7 +492,7 @@ class MetadataStore:
                     CAST(g.lineage_path || ' -> ' || e.target_asset_id AS VARCHAR) AS lineage_path
                 FROM lineage_edges e
                 JOIN downstream_graph g ON e.source_asset_id = g.target_asset_id
-                WHERE g.depth < {max_depth}
+                WHERE g.depth < {safe_depth}
             )
             SELECT DISTINCT 
                 target_asset_id,
@@ -494,6 +509,7 @@ class MetadataStore:
 
     def get_upstream_lineage_recursive(self, target_asset_id: str, max_depth: int = 10) -> list[dict[str, Any]]:
         """Traverse upstream lineage graph using a recursive CTE."""
+        safe_depth = max(1, min(int(max_depth), 50))
         query = f"""
             WITH RECURSIVE upstream_graph AS (
                 -- Anchor member
@@ -517,7 +533,7 @@ class MetadataStore:
                     CAST(g.lineage_path || ' <- ' || e.source_asset_id AS VARCHAR) AS lineage_path
                 FROM lineage_edges e
                 JOIN upstream_graph g ON e.target_asset_id = g.source_asset_id
-                WHERE g.depth < {max_depth}
+                WHERE g.depth < {safe_depth}
             )
             SELECT DISTINCT 
                 source_asset_id,

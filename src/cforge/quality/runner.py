@@ -4,10 +4,13 @@ Executes quality validation rules against DuckDB/PostgreSQL, computes asset qual
 and attaches verification metrics to catalog assets.
 """
 
+import re
+
 import duckdb
 from pydantic import BaseModel, Field
 
 from cforge.config import ESTATE_DB_PATH
+from cforge.enrichment.profiler import PATTERNS
 from cforge.enrichment.quality_proposer import SuggestedRule
 
 
@@ -63,26 +66,66 @@ class QualityRunner:
         elif rule_type == "RANGE_CHECK":
             min_val = rule.parameters.get("min")
             max_val = rule.parameters.get("max")
-            query = f"""
-                SELECT COUNT(*) FROM {table_name}
-                WHERE "{col}" IS NOT NULL AND ("{col}" < {min_val} OR "{col}" > {max_val});
-            """
-            failing_count = conn.execute(query).fetchone()[0]
-            details = f"{failing_count} rows out of bounds [{min_val}, {max_val}]."
+            clauses: list[str] = []
+            params: list[float] = []
+            if min_val is not None:
+                clauses.append(f'"{col}" < ?')
+                params.append(float(min_val))
+            if max_val is not None:
+                clauses.append(f'"{col}" > ?')
+                params.append(float(max_val))
+            if not clauses:
+                return RuleExecutionResult(
+                    rule_type=rule_type,
+                    column_name=col,
+                    passed=False,
+                    failing_rows_count=total_rows,
+                    total_rows_count=total_rows,
+                    severity=rule.severity,
+                    details="RANGE_CHECK requires at least one of 'min' or 'max'.",
+                )
+            predicate = " OR ".join(clauses)
+            query = f'SELECT COUNT(*) FROM {table_name} WHERE "{col}" IS NOT NULL AND ({predicate});'
+            failing_count = conn.execute(query, params).fetchone()[0]
+            bounds_label = f"[{min_val if min_val is not None else '-inf'}, {max_val if max_val is not None else '+inf'}]"
+            details = f"{failing_count} rows out of bounds {bounds_label}."
 
         elif rule_type == "PATTERN_MATCH":
-            # For pattern checks, verify basic format length or format
-            pat = rule.parameters.get("pattern_name", "")
-            if "ZIP" in pat:
-                query = f"""
-                    SELECT COUNT(*) FROM {table_name}
-                    WHERE "{col}" IS NOT NULL AND LENGTH(TRIM(CAST("{col}" AS VARCHAR))) < 4;
-                """
-                failing_count = conn.execute(query).fetchone()[0]
-                details = f"{failing_count} rows failed postal code format."
+            pat_name = str(rule.parameters.get("pattern_name", "")).strip()
+            custom_regex = rule.parameters.get("regex")
+            regex_str: str | None = None
+            ignore_case = False
+            if isinstance(custom_regex, str) and custom_regex:
+                regex_str = custom_regex
+            elif pat_name in PATTERNS:
+                regex_str = PATTERNS[pat_name].pattern
+                ignore_case = bool(PATTERNS[pat_name].flags & re.IGNORECASE)
+            elif "ZIP" in pat_name.upper():
+                regex_str = PATTERNS["ZIP_PATTERN"].pattern
+
+            if regex_str:
+                if ignore_case:
+                    query = f"""
+                        SELECT COUNT(*) FROM {table_name}
+                        WHERE "{col}" IS NOT NULL AND NOT regexp_matches(TRIM(CAST("{col}" AS VARCHAR)), ?, 'i');
+                    """
+                else:
+                    query = f"""
+                        SELECT COUNT(*) FROM {table_name}
+                        WHERE "{col}" IS NOT NULL AND NOT regexp_matches(TRIM(CAST("{col}" AS VARCHAR)), ?);
+                    """
+                failing_count = conn.execute(query, [regex_str]).fetchone()[0]
+                details = f"{failing_count} rows failed pattern '{pat_name or custom_regex}'."
             else:
-                failing_count = 0
-                details = "Pattern verification passed."
+                return RuleExecutionResult(
+                    rule_type=rule_type,
+                    column_name=col,
+                    passed=False,
+                    failing_rows_count=total_rows,
+                    total_rows_count=total_rows,
+                    severity=rule.severity,
+                    details=f"Unknown pattern '{pat_name}' and no 'regex' supplied; rule could not be evaluated.",
+                )
 
         passed = failing_count == 0
         return RuleExecutionResult(

@@ -139,37 +139,40 @@ def export_postgres_init_sql(output_sql_path: Path | None = None) -> Path:
     target = output_sql_path or (DATA_DIR / "init_postgres.sql")
     target.parent.mkdir(parents=True, exist_ok=True)
 
-    # We can create schema and copy statements or insert scripts for docker-compose
-    conn = duckdb.connect(str(ESTATE_DB_PATH))
-    tables = conn.execute("SHOW TABLES").fetchall()
+    # Open read-only and guarantee closure to avoid leaking DuckDB file locks
+    conn = duckdb.connect(str(ESTATE_DB_PATH), read_only=True)
+    try:
+        tables = conn.execute("SHOW TABLES").fetchall()
 
-    sql_statements = [
-        "-- ContextForge Real Estate PostgreSQL Initialization Script",
-        "-- Auto-generated for Docker Compose deployment",
-        "CREATE SCHEMA IF NOT EXISTS raw;",
-        "CREATE SCHEMA IF NOT EXISTS staging;",
-        "CREATE SCHEMA IF NOT EXISTS marts;",
-    ]
+        sql_statements = [
+            "-- ContextForge Real Estate PostgreSQL Initialization Script",
+            "-- Auto-generated for Docker Compose deployment",
+            "CREATE SCHEMA IF NOT EXISTS raw;",
+            "CREATE SCHEMA IF NOT EXISTS staging;",
+            "CREATE SCHEMA IF NOT EXISTS marts;",
+        ]
 
-    # Generate tables DDL and data for PostgreSQL
-    for (t_name,) in tables:
-        schema_info = conn.execute(f"DESCRIBE {t_name}").fetchall()
-        col_defs = []
-        for col_name, col_type, null_ok, *_ in schema_info:
-            pg_type = "VARCHAR"
-            t_upper = col_type.upper()
-            if "INT" in t_upper:
-                pg_type = "BIGINT"
-            elif "DOUBLE" in t_upper or "FLOAT" in t_upper or "DECIMAL" in t_upper:
-                pg_type = "NUMERIC(15, 4)"
-            elif "DATE" in t_upper:
-                pg_type = "TIMESTAMP"
-            elif "BOOL" in t_upper:
-                pg_type = "BOOLEAN"
-            col_defs.append(f"    {col_name} {pg_type}")
+        # Generate tables DDL and data for PostgreSQL
+        for (t_name,) in tables:
+            schema_info = conn.execute(f"DESCRIBE {t_name}").fetchall()
+            col_defs = []
+            for col_name, col_type, null_ok, *_ in schema_info:
+                pg_type = "VARCHAR"
+                t_upper = col_type.upper()
+                if "INT" in t_upper:
+                    pg_type = "BIGINT"
+                elif "DOUBLE" in t_upper or "FLOAT" in t_upper or "DECIMAL" in t_upper:
+                    pg_type = "NUMERIC(15, 4)"
+                elif "DATE" in t_upper:
+                    pg_type = "TIMESTAMP"
+                elif "BOOL" in t_upper:
+                    pg_type = "BOOLEAN"
+                col_defs.append(f"    {col_name} {pg_type}")
 
-        create_tbl = f"CREATE TABLE IF NOT EXISTS public.{t_name} (\n" + ",\n".join(col_defs) + "\n);"
-        sql_statements.append(create_tbl)
+            create_tbl = f"CREATE TABLE IF NOT EXISTS public.{t_name} (\n" + ",\n".join(col_defs) + "\n);"
+            sql_statements.append(create_tbl)
+    finally:
+        conn.close()
 
     target.write_text("\n\n".join(sql_statements), encoding="utf-8")
     return target

@@ -22,35 +22,39 @@ def run_ablation_benchmarks(estate_db_path: str | None = None, model_name: str |
     conn = duckdb.connect(db_path, read_only=True)
     evaluator = TextToSQLEvaluator(estate_db_path=db_path, model_name=model_name)
 
-    # 1. Full Enriched Context (Baseline optimal)
-    full_ctx = build_enriched_context(conn)
-    full_res = evaluator.evaluate_condition(full_ctx, "Full Governed Context")
-    full_acc = full_res["accuracy_pct"]
-    full_matches = full_res["matches"]
+    try:
+        # 1. Full Enriched Context (Baseline optimal)
+        full_ctx = build_enriched_context(conn)
+        full_res = evaluator.evaluate_condition(full_ctx, "Full Governed Context")
+        full_acc = full_res["accuracy_pct"]
+        full_matches = full_res["matches"]
 
-    # 2. Ablation 1: No Lineage Context (Lineage edges and derivations stripped)
-    no_lineage_ctx = build_enriched_context(conn, exclude_facet="lineage")
-    no_lineage_res = evaluator.evaluate_condition(no_lineage_ctx, "Ablation: No Lineage Context")
-    no_lineage_acc = no_lineage_res["accuracy_pct"]
-    delta_lineage = round(full_acc - no_lineage_acc, 2)
+        # 2. Ablation 1: No Lineage Context (Lineage edges and derivations stripped)
+        no_lineage_ctx = build_enriched_context(conn, exclude_facet="lineage")
+        no_lineage_res = evaluator.evaluate_condition(no_lineage_ctx, "Ablation: No Lineage Context")
+        no_lineage_acc = no_lineage_res["accuracy_pct"]
+        delta_lineage = round(full_acc - no_lineage_acc, 2)
 
-    # 3. Ablation 2: No Profiling Stats (Cardinality, bounds, distributions stripped)
-    no_profiling_ctx = build_enriched_context(conn, exclude_facet="profiling")
-    no_profiling_res = evaluator.evaluate_condition(no_profiling_ctx, "Ablation: No Profiling Stats")
-    no_profiling_acc = no_profiling_res["accuracy_pct"]
-    delta_profiling = round(full_acc - no_profiling_acc, 2)
+        # 3. Ablation 2: No Profiling Stats (Cardinality, bounds, distributions stripped)
+        no_profiling_ctx = build_enriched_context(conn, exclude_facet="profiling")
+        no_profiling_res = evaluator.evaluate_condition(no_profiling_ctx, "Ablation: No Profiling Stats")
+        no_profiling_acc = no_profiling_res["accuracy_pct"]
+        delta_profiling = round(full_acc - no_profiling_acc, 2)
 
-    # 4. Ablation 3: No Glossary (Business definitions and term mappings stripped)
-    no_glossary_ctx = build_enriched_context(conn, exclude_facet="glossary")
-    no_glossary_res = evaluator.evaluate_condition(no_glossary_ctx, "Ablation: No Glossary Terms")
-    no_glossary_acc = no_glossary_res["accuracy_pct"]
-    delta_glossary = round(full_acc - no_glossary_acc, 2)
+        # 4. Ablation 3: No Glossary (Business definitions and term mappings stripped)
+        no_glossary_ctx = build_enriched_context(conn, exclude_facet="glossary")
+        no_glossary_res = evaluator.evaluate_condition(no_glossary_ctx, "Ablation: No Glossary Terms")
+        no_glossary_acc = no_glossary_res["accuracy_pct"]
+        delta_glossary = round(full_acc - no_glossary_acc, 2)
 
-    # 5. Baseline: Bare Schema Only
-    bare_ctx = build_bare_schema_context(conn)
-    bare_res = evaluator.evaluate_condition(bare_ctx, "Baseline: Bare Schema Only")
-    bare_acc = bare_res["accuracy_pct"]
-    delta_bare = round(full_acc - bare_acc, 2)
+        # 5. Baseline: Bare Schema Only
+        bare_ctx = build_bare_schema_context(conn)
+        bare_res = evaluator.evaluate_condition(bare_ctx, "Baseline: Bare Schema Only")
+        bare_acc = bare_res["accuracy_pct"]
+        delta_bare = round(full_acc - bare_acc, 2)
+    finally:
+        evaluator.close()
+        conn.close()
 
     ablations = [
         {

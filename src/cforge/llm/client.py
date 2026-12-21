@@ -1,6 +1,7 @@
 """Enterprise LLM Client supporting Google Gemini and Anthropic Claude with JSON-Schema validation and Disk Cache."""
 
 import json
+import logging
 import os
 import re
 import time
@@ -13,6 +14,7 @@ from pydantic import BaseModel, ValidationError
 from cforge.config import PROJECT_ROOT
 from cforge.llm.cache import LLMDiskCache
 
+logger = logging.getLogger(__name__)
 T = TypeVar("T", bound=BaseModel)
 
 # Model pricing in USD per 1,000,000 tokens (Standard Google Gemini, Anthropic, OpenAI rates)
@@ -191,8 +193,8 @@ class LLMClient:
                     cached=True,
                     model=cached.model,
                 )
-            except ValidationError:
-                pass
+            except ValidationError as exc:
+                logger.warning("Cached JSON failed validation for key %s; refetching: %s", cache_key, exc)
 
         # 2. Live API Execution
         t0 = time.perf_counter()
@@ -230,13 +232,14 @@ class LLMClient:
                         else:
                             raise
                 latency_ms = (time.perf_counter() - t0) * 1000.0
-                raw_text = response.text
-                input_tokens = (
-                    response.usage_metadata.prompt_token_count if response.usage_metadata else len(user_prompt) // 4
-                )
-                output_tokens = (
-                    response.usage_metadata.candidates_token_count if response.usage_metadata else len(raw_text) // 4
-                )
+                raw_text = response.text or ""
+                if not raw_text.strip():
+                    raise RuntimeError(f"Model '{target_model}' returned an empty response.")
+                usage = getattr(response, "usage_metadata", None)
+                prompt_tok = getattr(usage, "prompt_token_count", None) if usage is not None else None
+                cand_tok = getattr(usage, "candidates_token_count", None) if usage is not None else None
+                input_tokens = int(prompt_tok) if prompt_tok is not None else len(user_prompt) // 4
+                output_tokens = int(cand_tok) if cand_tok is not None else len(raw_text) // 4
 
             else:
                 client = self._get_anthropic_client()
@@ -340,13 +343,14 @@ class LLMClient:
                         else:
                             raise
                 latency_ms = (time.perf_counter() - t0) * 1000.0
-                raw_text = response.text
-                input_tokens = (
-                    response.usage_metadata.prompt_token_count if response.usage_metadata else len(user_prompt) // 4
-                )
-                output_tokens = (
-                    response.usage_metadata.candidates_token_count if response.usage_metadata else len(raw_text) // 4
-                )
+                raw_text = response.text or ""
+                if not raw_text.strip():
+                    raise RuntimeError(f"Model '{target_model}' returned an empty response.")
+                usage = getattr(response, "usage_metadata", None)
+                prompt_tok = getattr(usage, "prompt_token_count", None) if usage is not None else None
+                cand_tok = getattr(usage, "candidates_token_count", None) if usage is not None else None
+                input_tokens = int(prompt_tok) if prompt_tok is not None else len(user_prompt) // 4
+                output_tokens = int(cand_tok) if cand_tok is not None else len(raw_text) // 4
 
             else:
                 client = self._get_anthropic_client()

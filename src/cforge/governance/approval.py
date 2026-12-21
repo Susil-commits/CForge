@@ -1,6 +1,8 @@
 """Approval Queue for Governed Metadata Changes."""
 
 import json
+import logging
+import os
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -10,6 +12,8 @@ from pydantic import BaseModel, Field
 
 from cforge.governance.audit import ImmutableAuditLog
 from cforge.governance.engine import PolicyEngine, PolicyEvaluationResult
+
+logger = logging.getLogger(__name__)
 
 
 class ChangeProposal(BaseModel):
@@ -48,16 +52,21 @@ class ApprovalQueue:
         try:
             self.persistence_path.parent.mkdir(parents=True, exist_ok=True)
             data = {pid: p.model_dump(mode="json") for pid, p in self.queue.items()}
-            self.persistence_path.write_text(json.dumps(data, indent=2, default=str), encoding="utf-8")
-        except Exception:
-            pass
+            tmp_path = self.persistence_path.with_suffix(self.persistence_path.suffix + ".tmp")
+            tmp_path.write_text(json.dumps(data, indent=2, default=str), encoding="utf-8")
+            os.replace(tmp_path, self.persistence_path)
+        except Exception as exc:
+            logger.warning("Failed to persist approval queue to %s: %s", self.persistence_path, exc)
 
     def _load(self):
         try:
             raw = self.persistence_path.read_text(encoding="utf-8")
             data = json.loads(raw)
+            if not isinstance(data, dict):
+                raise ValueError("Approval queue file root must be a JSON object.")
             self.queue = {pid: ChangeProposal.model_validate(p) for pid, p in data.items()}
-        except Exception:
+        except Exception as exc:
+            logger.warning("Failed to load approval queue from %s (%s); starting empty.", self.persistence_path, exc)
             self.queue = {}
 
     def submit_proposal(
@@ -125,8 +134,8 @@ class ApprovalQueue:
                         changed_by=steward_name,
                         reason=notes,
                     )
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("Failed to apply proposal %s to MetadataStore: %s", proposal.proposal_id, exc)
 
         if self.audit_log is not None:
             try:
@@ -141,8 +150,8 @@ class ApprovalQueue:
                     before_state={"status": "PENDING"},
                     after_state={"status": proposal.status, "payload": proposal.payload},
                 )
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("Failed to append proposal %s to audit log: %s", proposal.proposal_id, exc)
 
     def review_proposal(self, proposal_id: str, steward_name: str, decision: str, notes: str) -> ChangeProposal:
         """Steward decision: approve or reject a pending proposal."""
@@ -150,7 +159,7 @@ class ApprovalQueue:
             raise KeyError(f"Proposal {proposal_id} not found in queue.")
 
         proposal = self.queue[proposal_id]
-        norm_decision = decision.strip().upper()
+        norm_decision = (decision or "").strip().upper()
         if norm_decision in {"APPROVE", "APPROVED"}:
             proposal.status = "APPROVED"
             proposal.reviewed_by = steward_name
@@ -174,6 +183,8 @@ class ApprovalQueue:
                     before_state={"status": "PENDING"},
                     after_state={"status": "REJECTED", "notes": notes},
                 )
+        else:
+            raise ValueError(f"Invalid review decision '{decision}'. Expected APPROVE or REJECT.")
 
         self._save()
         return proposal

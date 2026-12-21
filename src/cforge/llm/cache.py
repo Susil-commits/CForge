@@ -144,7 +144,7 @@ class LLMDiskCache:
         cost_usd: float,
     ) -> None:
         """Save response and telemetry to disk cache."""
-        prompt_hash = hashlib.sha256(f"{system_prompt}||{user_prompt}".encode()).hexdigest()
+        prompt_hash = hashlib.sha256(f"{system_prompt.strip()}||{user_prompt.strip()}".encode()).hexdigest()
         parsed_str = json.dumps(parsed_json) if parsed_json is not None else None
         now_utc = datetime.now(timezone.utc).isoformat()
 
