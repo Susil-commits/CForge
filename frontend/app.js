@@ -336,6 +336,11 @@ async function initLineageDAG() {
   const closeBtn = document.getElementById('btn-close-drawer');
 
   if (closeBtn) closeBtn.addEventListener('click', () => detailPanel && detailPanel.classList.add('hidden'));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && detailPanel && !detailPanel.classList.contains('hidden')) {
+      detailPanel.classList.add('hidden');
+    }
+  });
 
   const resetBtn = document.getElementById('btn-reset-zoom');
   if (resetBtn) {
@@ -710,22 +715,38 @@ async function showAssetDetail(asset) {
     `;
   }
 
-  // Fetch full governed context from MCP endpoint for active role
+  // Fetch full governed context from MCP endpoint for active role (with race-condition guard)
+  if (showAssetDetail._abortController) {
+    showAssetDetail._abortController.abort();
+  }
+  const abortController = new AbortController();
+  showAssetDetail._abortController = abortController;
+  const reqToken = Symbol('asset-detail');
+  showAssetDetail._latestToken = reqToken;
+
   let ctxCols = asset.columns || [];
   let ctxPayload = null;
+  let ctxError = null;
   try {
     const roleSelect = document.getElementById('role-select');
     const role = roleSelect ? roleSelect.value : 'ANALYST';
-    const resp = await fetch(`/api/assets/${encodeURIComponent(asset.asset_id)}/context?role=${encodeURIComponent(role)}`);
+    const resp = await fetch(
+      `/api/assets/${encodeURIComponent(asset.asset_id)}/context?role=${encodeURIComponent(role)}`,
+      { signal: abortController.signal }
+    );
     if (resp.ok) {
       ctxPayload = await resp.json();
       if (Array.isArray(ctxPayload.columns)) {
         ctxCols = ctxPayload.columns;
       }
+    } else {
+      ctxError = `HTTP ${resp.status} loading governed context`;
     }
-  } catch {
-    // Keep summary columns on network error
+  } catch (err) {
+    if (err && err.name === 'AbortError') return;
+    ctxError = 'Network error loading governed context';
   }
+  if (showAssetDetail._latestToken !== reqToken) return;
 
   if (body) {
     body.innerHTML = `
@@ -735,6 +756,7 @@ async function showAssetDetail(asset) {
         </div>
         <button type="button" class="btn-detail" id="btn-inspect-mcp">Inspect MCP JSON</button>
       </div>
+      ${ctxError ? `<div class="mb-3" style="padding:8px 10px;border:1px solid #5c2828;background:#1c1414;color:#fca5a5;font-size:0.74rem;border-radius:4px">${escapeHtml(ctxError)} — displaying cached summary columns.</div>` : ''}
 
       <div id="mcp-payload-container" class="card mb-3 hidden" style="padding:10px;background:var(--bg-surface-2);border:1px solid var(--border-default)">
         <div class="flex items-center justify-between mb-2">

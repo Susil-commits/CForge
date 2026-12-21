@@ -53,12 +53,37 @@ export const AssetExplorer: React.FC = () => {
   }, [filterMode]);
 
   useEffect(() => {
-    loadAssets();
-  }, [loadAssets]);
+    let active = true;
+    const isPiiOnly = filterMode === 'PII';
+    fetchAssets(undefined, isPiiOnly)
+      .then((data) => {
+        if (!active) return;
+        let list = data.assets;
+        if (filterMode === 'CERTIFIED') {
+          list = list.filter((a) => a.certification_status === 'CERTIFIED');
+        }
+        setAssets(list);
+        setError(null);
+        setSelectedAsset((prev) => {
+          if (list.length === 0) return null;
+          if (!prev) return list[0];
+          return list.find((a) => a.asset_id === prev.asset_id) || list[0];
+        });
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        setError(err instanceof Error ? err.message : 'Failed to load assets');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [filterMode]);
 
   useEffect(() => {
     if (!selectedAsset) {
-      setAssetContext(null);
       return;
     }
     let active = true;
@@ -83,6 +108,9 @@ export const AssetExplorer: React.FC = () => {
     };
   }, [selectedAsset, simRole]);
 
+  const effectiveAssetContext =
+    selectedAsset && assetContext?.asset_id === selectedAsset.asset_id ? assetContext : null;
+
   const filteredAssets = assets.filter((a) => {
     if (!searchQuery.trim()) return true;
     const q = searchQuery.toLowerCase();
@@ -93,7 +121,7 @@ export const AssetExplorer: React.FC = () => {
     );
   });
 
-  const displayColumns = assetContext?.columns ?? selectedAsset?.columns ?? [];
+  const displayColumns = effectiveAssetContext?.columns ?? selectedAsset?.columns ?? [];
   const qualityDisplay =
     selectedAsset?.quality_score !== null && selectedAsset?.quality_score !== undefined
       ? `${Math.round(selectedAsset.quality_score * 100)}%`
@@ -349,9 +377,9 @@ export const AssetExplorer: React.FC = () => {
                     <div className="text-[#6b7280]">Querying MCP protocol server...</div>
                   ) : contextError ? (
                     <div className="text-[#fca5a5]">{contextError}</div>
-                  ) : assetContext ? (
+                  ) : effectiveAssetContext ? (
                     <pre className="whitespace-pre-wrap break-words">
-                      {JSON.stringify(assetContext, null, 2)}
+                      {JSON.stringify(effectiveAssetContext, null, 2)}
                     </pre>
                   ) : (
                     <div className="text-[#6b7280]">Context unavailable.</div>

@@ -48,8 +48,26 @@ export const ApprovalQueue: React.FC<ApprovalQueueProps> = ({ onQueueUpdated }) 
   }, [onQueueUpdated]);
 
   useEffect(() => {
-    loadQueue();
-  }, [loadQueue]);
+    let active = true;
+    fetchApprovalQueue()
+      .then((data) => {
+        if (!active) return;
+        const q = data.queue || [];
+        setProposals(q);
+        setError(null);
+        onQueueUpdated?.(data.pending_count ?? q.length);
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        setError(err instanceof Error ? err.message : 'Failed to load approval queue');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [onQueueUpdated]);
 
   const handleDecision = async (proposalId: string, decision: 'APPROVE' | 'REJECT') => {
     try {
