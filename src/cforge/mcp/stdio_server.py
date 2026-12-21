@@ -17,8 +17,15 @@ class MCPStdioServer:
     def __init__(self, mcp_server: MCPServer | None = None):
         self.server = mcp_server or MCPServer()
 
-    def handle_request(self, request: dict[str, Any]) -> dict[str, Any] | None:
+    def handle_request(self, request: Any) -> dict[str, Any] | None:
         """Process a single JSON-RPC 2.0 request or notification."""
+        if not isinstance(request, dict):
+            return {
+                "jsonrpc": "2.0",
+                "id": None,
+                "error": {"code": -32600, "message": "Invalid Request: expected JSON object"},
+            }
+
         req_id = request.get("id")
         method = request.get("method")
         params = request.get("params", {})
@@ -26,6 +33,20 @@ class MCPStdioServer:
         # Notifications (no response expected)
         if req_id is None:
             return None
+
+        if not isinstance(method, str) or not method:
+            return {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "error": {"code": -32600, "message": "Invalid Request: missing or invalid method"},
+            }
+
+        if not isinstance(params, dict):
+            return {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "error": {"code": -32602, "message": "Invalid params: expected JSON object"},
+            }
 
         # Protocol Handshake
         if method == "initialize":
@@ -54,29 +75,53 @@ class MCPStdioServer:
         if method == "tools/call":
             tool_name = params.get("name")
             arguments = params.get("arguments", {})
+            if not isinstance(arguments, dict):
+                return {
+                    "jsonrpc": "2.0",
+                    "id": req_id,
+                    "error": {"code": -32602, "message": "Invalid params: arguments must be a JSON object"},
+                }
 
             try:
                 if tool_name == "search_assets":
+                    raw_limit = arguments.get("limit", 10)
+                    try:
+                        limit = max(1, min(int(raw_limit), 100))
+                    except (TypeError, ValueError):
+                        return {
+                            "jsonrpc": "2.0",
+                            "id": req_id,
+                            "error": {"code": -32602, "message": "Invalid params: 'limit' must be an integer"},
+                        }
                     res = self.server.search_assets(
-                        query=arguments.get("query", ""),
+                        query=str(arguments.get("query", "")),
                         asset_type=arguments.get("asset_type"),
-                        limit=arguments.get("limit", 10),
+                        limit=limit,
                     )
                 elif tool_name == "get_asset_context":
                     res = self.server.get_asset_context(
-                        asset_id=arguments.get("asset_id", ""),
-                        caller_role=arguments.get("caller_role", "ANALYST"),
+                        asset_id=str(arguments.get("asset_id", "")),
+                        caller_role=str(arguments.get("caller_role", "ANALYST")),
                     )
                 elif tool_name == "get_lineage":
+                    raw_depth = arguments.get("max_depth", 5)
+                    try:
+                        max_depth = max(1, min(int(raw_depth), 50))
+                    except (TypeError, ValueError):
+                        return {
+                            "jsonrpc": "2.0",
+                            "id": req_id,
+                            "error": {"code": -32602, "message": "Invalid params: 'max_depth' must be an integer"},
+                        }
                     res = self.server.get_lineage(
-                        asset_id=arguments.get("asset_id", ""),
-                        direction=arguments.get("direction", "BOTH"),
-                        max_depth=arguments.get("max_depth", 5),
+                        asset_id=str(arguments.get("asset_id", "")),
+                        direction=str(arguments.get("direction", "BOTH")),
+                        max_depth=max_depth,
                     )
                 elif tool_name == "get_policies":
                     res = self.server.get_policies(policy_id=arguments.get("policy_id"))
                 elif tool_name == "get_quality":
-                    res = self.server.get_quality(table_name=arguments.get("table_name", ""))
+                    res = self.server.get_quality(table_name=str(arguments.get("table_name", "")))
                 else:
                     return {
                         "jsonrpc": "2.0",

@@ -159,12 +159,17 @@ class MCPServer:
 
     def get_lineage(self, asset_id: str, direction: str = "BOTH", max_depth: int = 5) -> dict[str, Any]:
         """Fetch upstream and downstream lineage graph."""
+        dir_upper = (direction or "BOTH").strip().upper()
+        if dir_upper not in {"UPSTREAM", "DOWNSTREAM", "BOTH"}:
+            raise ValueError(f"Invalid lineage direction '{direction}'. Expected UPSTREAM, DOWNSTREAM, or BOTH.")
+
         upstream = []
         downstream = []
-        if direction.upper() in ["UPSTREAM", "BOTH"]:
-            upstream = self.store.get_upstream_lineage_recursive(asset_id, max_depth=max_depth)
-        if direction.upper() in ["DOWNSTREAM", "BOTH"]:
-            downstream = self.store.get_downstream_lineage_recursive(asset_id, max_depth=max_depth)
+        with self.store.lock:
+            if dir_upper in ("UPSTREAM", "BOTH"):
+                upstream = self.store.get_upstream_lineage_recursive(asset_id, max_depth=max_depth)
+            if dir_upper in ("DOWNSTREAM", "BOTH"):
+                downstream = self.store.get_downstream_lineage_recursive(asset_id, max_depth=max_depth)
 
         return {
             "asset_id": asset_id,
@@ -183,9 +188,10 @@ class MCPServer:
     def get_quality(self, table_name: str) -> dict[str, Any]:
         """Fetch quality score and validation state for an asset."""
         table_asset = f"cforge.public.{table_name}"
-        res = self.store.conn.execute(
-            "SELECT quality_score, certification_status FROM assets WHERE asset_id = ?", (table_asset,)
-        ).fetchone()
+        with self.store.lock:
+            res = self.store.conn.execute(
+                "SELECT quality_score, certification_status FROM assets WHERE asset_id = ?", (table_asset,)
+            ).fetchone()
         if not res:
             return {"table_name": table_name, "quality_score": None, "status": "UNKNOWN"}
         return {

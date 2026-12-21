@@ -1,10 +1,16 @@
 """Policy-Aware 'Talk to Data' Agent powered by ContextForge MCP."""
 
+import logging
+import math
 import re
+from datetime import date, datetime
+from decimal import Decimal
 from typing import Any
 
 import duckdb
+import sqlglot
 from pydantic import BaseModel, Field
+from sqlglot import exp
 
 from cforge.config import (
     ENABLE_DUCKDB_EXTERNAL_ACCESS,
@@ -14,6 +20,70 @@ from cforge.config import (
 )
 from cforge.llm.client import LLMClient
 from cforge.mcp.server import MCPServer
+
+logger = logging.getLogger(__name__)
+
+_ALLOWED_READ_ROOTS = (exp.Select, exp.Union, exp.Intersect, exp.Except, exp.Subquery)
+_FORBIDDEN_EXPR_NAMES = (
+    "Insert",
+    "Update",
+    "Delete",
+    "Drop",
+    "Create",
+    "Alter",
+    "TruncateTable",
+    "Copy",
+    "Command",
+    "Pragma",
+    "Set",
+    "Attach",
+    "Detach",
+    "Merge",
+    "Grant",
+    "Revoke",
+)
+_FORBIDDEN_EXPRESSIONS = tuple(t for name in _FORBIDDEN_EXPR_NAMES if (t := getattr(exp, name, None)) is not None)
+_FORBIDDEN_SQL_PREFIX_RE = re.compile(
+    r"^\s*(?:INSERT|UPDATE|DELETE|DROP|CREATE|ALTER|TRUNCATE|ATTACH|DETACH|COPY|PRAGMA|SET|CALL|EXPORT|IMPORT|INSTALL|LOAD)\b",
+    re.IGNORECASE,
+)
+
+
+def _is_read_only_sql(sql: str) -> bool:
+    """Validate that SQL is a single read-only SELECT/WITH/set-operation statement."""
+    candidate = (sql or "").strip()
+    if not candidate:
+        return False
+    if _FORBIDDEN_SQL_PREFIX_RE.match(candidate):
+        return False
+    try:
+        statements = [stmt for stmt in sqlglot.parse(candidate, read="duckdb") if stmt is not None]
+    except sqlglot.errors.ParseError:
+        return False
+    if len(statements) != 1:
+        return False
+    stmt = statements[0]
+    if not isinstance(stmt, _ALLOWED_READ_ROOTS):
+        return False
+    if _FORBIDDEN_EXPRESSIONS and any(stmt.find_all(*_FORBIDDEN_EXPRESSIONS)):
+        return False
+    return True
+
+
+def _json_safe_value(value: Any) -> Any:
+    """Normalize DuckDB Python values into strict JSON-serializable primitives."""
+    if value is None:
+        return None
+    if isinstance(value, Decimal):
+        fval = float(value)
+        return None if not math.isfinite(fval) else fval
+    if isinstance(value, float):
+        return None if not math.isfinite(value) else value
+    if isinstance(value, (datetime, date)):
+        return value.isoformat()
+    if isinstance(value, bytes):
+        return value.decode("utf-8", errors="replace")
+    return value
 
 
 class AgentResponse(BaseModel):
@@ -138,6 +208,10 @@ class TalkToDataAgent:
 
     def ask(self, question: str, caller_role: str = "ANALYST", policy_only: bool = False) -> AgentResponse:
         """Answer a natural language business question using live MCP catalog tools and LLM SQL generation."""
+        clean_question = (question or "").strip()
+        if not clean_question:
+            raise ValueError("Question must not be empty.")
+        question = clean_question
         q_lower = question.lower()
         tools_called = []
 
@@ -249,8 +323,9 @@ class TalkToDataAgent:
         schema_context_str = "\n\n".join(context_blocks)
         user_prompt = f"Catalog Context:\n{schema_context_str}\n\nUser Question: {question}\n\nDuckDB SQL Query:"
 
-        # Step 4: Call LLM to generate DuckDB SQL
+        # Step 4: Call LLM to generate DuckDB SQL (execute once and reuse results)
         sql = None
+        dict_rows: list[dict[str, Any]] | None = None
         explanation = ""
         llm_tokens_used: int | None = None
         llm_latency_ms: float | None = None
@@ -258,10 +333,15 @@ class TalkToDataAgent:
         try:
             resp = self.client.generate_text(system_prompt=self.SYSTEM_PROMPT, user_prompt=user_prompt)
             candidate_sql = clean_sql_output(resp.text)
-            # Verify executable against DuckDB with external access disabled for sandboxing
+            if not _is_read_only_sql(candidate_sql):
+                raise ValueError(f"Rejected non-read-only or multi-statement SQL: {candidate_sql[:120]}")
+            # Execute once against read-only DuckDB with external access disabled for sandboxing
             conn = self._get_estate_conn()
             try:
-                conn.execute(candidate_sql)
+                cursor = conn.execute(candidate_sql)
+                cols = [desc[0] for desc in cursor.description]
+                rows = cursor.fetchall()
+                dict_rows = [{c: _json_safe_value(v) for c, v in zip(cols, r, strict=False)} for r in rows]
                 sql = candidate_sql
                 llm_tokens_used = resp.input_tokens + resp.output_tokens
                 llm_latency_ms = round(resp.latency_ms, 2)
@@ -269,9 +349,11 @@ class TalkToDataAgent:
                 explanation = f"Generated SQL via LLM ({resp.model}) grounded with {len(seen_assets)} catalog assets discovered via MCP."
             finally:
                 conn.close()
-        except Exception:
-            # Resilient fallback if LLM offline or generated SQL had syntax failure
+        except Exception as exc:
+            # Resilient fallback if LLM offline or generated SQL failed safety/syntax check
+            logger.debug("LLM SQL generation/execution fell back to deterministic template: %s", exc)
             sql = None
+            dict_rows = None
 
         # Deterministic fallback templates if LLM didn't return valid query
         if not sql:
@@ -309,15 +391,16 @@ class TalkToDataAgent:
                 )
                 explanation = "Queried core fact table 'fct_orders' for high-level order fulfillment status."
 
-        # Step 5: Execute query and format result
-        conn = self._get_estate_conn()
-        try:
-            cursor = conn.execute(sql)
-            cols = [desc[0] for desc in cursor.description]
-            rows = cursor.fetchall()
-            dict_rows = [dict(zip(cols, r, strict=False)) for r in rows]
-        finally:
-            conn.close()
+        # Step 5: Execute deterministic fallback query only if Step 4 did not already populate dict_rows
+        if dict_rows is None:
+            conn = self._get_estate_conn()
+            try:
+                cursor = conn.execute(sql)
+                cols = [desc[0] for desc in cursor.description]
+                rows = cursor.fetchall()
+                dict_rows = [{c: _json_safe_value(v) for c, v in zip(cols, r, strict=False)} for r in rows]
+            finally:
+                conn.close()
 
         return AgentResponse(
             question=question,

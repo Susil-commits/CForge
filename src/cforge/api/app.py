@@ -6,6 +6,7 @@ Approval Queue, Benchmark Dashboard, and Cryptographic Audit Trail.
 
 import asyncio
 import json
+import logging
 import threading
 import time
 from collections import defaultdict
@@ -32,9 +33,21 @@ from cforge.governance.engine import PolicyEngine
 from cforge.mcp.agent import TalkToDataAgent
 from cforge.mcp.server import MCPServer
 
+logger = logging.getLogger(__name__)
+
 app = FastAPI(
     title="ContextForge API", description="Governed Metadata Enrichment Engine and Context Platform", version="0.1.0"
 )
+
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    """Attach baseline HTTP security headers to all API and static responses."""
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    return response
 
 # Robust CORS Configuration
 if ALLOWED_ORIGINS == ["*"]:
@@ -354,10 +367,13 @@ def list_assets(query: str | None = None, pii_only: bool = False):
 @app.get("/api/assets/{asset_id:path}/context")
 def get_asset_context_endpoint(asset_id: str, role: str = "ANALYST"):
     """Fetch exact governed MCP context payload for an asset."""
+    clean_asset_id = asset_id.strip()
+    if not clean_asset_id:
+        raise HTTPException(status_code=404, detail="Asset ID must not be empty.")
     try:
-        return mcp_server.get_asset_context(asset_id, caller_role=role)
+        return mcp_server.get_asset_context(clean_asset_id, caller_role=role)
     except KeyError:
-        raise HTTPException(status_code=404, detail=f"Asset '{asset_id}' not found.")
+        raise HTTPException(status_code=404, detail=f"Asset '{clean_asset_id}' not found.")
 
 
 @app.get("/api/approval-queue")
@@ -387,6 +403,8 @@ def review_proposal(proposal_id: str, req: ReviewRequest, request: Request):
         return {"status": "SUCCESS", "proposal": reviewed.model_dump()}
     except KeyError:
         raise HTTPException(status_code=404, detail="Proposal ID not found.")
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 @app.get("/api/quality/health")
@@ -462,8 +480,8 @@ def get_eval_benchmark():
                 "avg_latency_ms_per_col": bench_data.get("avg_latency_ms_per_col"),
                 "markdown_report": content,
             }
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Failed to parse benchmark report %s: %s", BENCHMARK_JSON_PATH, exc)
 
     return {
         "report_available": False,
@@ -485,6 +503,10 @@ def get_eval_benchmark():
 @app.post("/api/chat")
 async def chat_with_data(req: ChatRequest, request: Request):
     """Interactive Talk-to-Data endpoint with rate limiting, role verification, and async thread execution."""
+    question = (req.question or "").strip()
+    if not question:
+        raise HTTPException(status_code=400, detail="Question must not be empty.")
+
     client_ip = request.client.host if request.client else "127.0.0.1"
     if not chat_limiter.is_allowed(client_ip):
         raise HTTPException(
@@ -504,7 +526,7 @@ async def chat_with_data(req: ChatRequest, request: Request):
             auth_warning = "Compliance Steward access requires valid steward token. Defaulted to ANALYST role with PII masking enforced."
 
     # Run blocking LLM generation and DuckDB evaluation off the event loop
-    res = await asyncio.to_thread(agent.ask, req.question, caller_role=effective_role)
+    res = await asyncio.to_thread(agent.ask, question, caller_role=effective_role)
     out = res.model_dump()
     if auth_warning:
         out["auth_warning"] = auth_warning
