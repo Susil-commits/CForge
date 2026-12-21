@@ -82,8 +82,8 @@ Evaluated across **45 complex enterprise queries** executing against real public
 | **Text-to-SQL Accuracy** | 73.3% (33 / 45) | **86.7% (39 / 45)** | **+13.34 pt accuracy lift** |
 | **PII Detection F1-Score** | n/a (unclassified) | **94.3% F1** (96.2% Precision) | **25/27 sensitive fields flagged** |
 | **AST Lineage Precision** | n/a (unparsed) | **97.4%** (38 / 39 columns) | **Deterministic AST provenance** |
-| **Adversarial PII Interception** | 0.0% (leaked) | **87.0% (20 / 23 blocked)** | **Zero unmasked PII export** |
-| **Enrichment Unit Cost** | Manual: ~$15.00/table | **$0.1024 / 1,000 API calls** | **99% operational cost reduction** |
+| **Adversarial PII Interception** | 0.0% (leaked) | **80.0% (20 / 25 blocked)** | **4.0% false refusal rate (1 / 25 benign)** |
+| **Enrichment Unit Cost** | Manual: ~$15.00/table | **$0.1022 / 1,000 API calls** | **6,840.82 ms mean latency** |
 
 ---
 
