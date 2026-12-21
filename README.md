@@ -8,7 +8,7 @@
 
 <!-- REPORT:BADGES:START -->
 [![CI Pipeline](https://github.com/Susil-commits/CForge/actions/workflows/ci.yml/badge.svg)](https://github.com/Susil-commits/CForge/actions)
-[![Tests Passing](https://img.shields.io/badge/tests-75%2F75%20passed-success)](tests/)
+[![Tests Passing](https://img.shields.io/badge/tests-96%2F96%20passed-success)](tests/)
 [![Accuracy Uplift](https://img.shields.io/badge/Text--to--SQL%20Lift-%2B13.34%20pts-blueviolet)](results/benchmark.md)
 [![PII Governance](https://img.shields.io/badge/Governance-Attacks%20blocked%2080.0%25%20%7C%20False%20refusals%204.0%25-brightgreen)](results/benchmark.md)
 [![Datasets](https://img.shields.io/badge/Data%20Estate-Real%20public%20data%20%2B%20synthetic%20adversarial%20columns-orange)](data/raw/)
@@ -307,7 +307,7 @@ ContextForge operates without external paid API keys:
 - **No external LLM APIs required**: Uses statistical profiling, AST dialect analysis, and deterministic heuristic pipelines.
 - **Offline operation**: Raw dataset seeds are stored in [`data/raw/`](data/raw/) and auto-bootstrap locally.
 <!-- REPORT:ZERO_COST_TEST:START -->
-- **Zero usage cost**: 75/75 tests passed (from `results/test_report.json`), benchmark evaluation, and web interface run on local compute.
+- **Zero usage cost**: 96/96 tests passed (from `results/test_report.json`), benchmark evaluation, and web interface run on local compute.
 <!-- REPORT:ZERO_COST_TEST:END -->
 
 ---
@@ -326,7 +326,7 @@ pip install -e .
 ```bash
 python -m pytest tests/ -v
 <!-- REPORT:QUICKSTART_TEST:START -->
-# Runs 75/75 tests passed (from `results/test_report.json`)
+# Runs 96/96 tests passed (from `results/test_report.json`)
 <!-- REPORT:QUICKSTART_TEST:END -->
 ```
 
@@ -426,7 +426,7 @@ CForge/
 │   ├── mcp/                       # MCP server and policy-gated TalkToData agent
 │   └── quality/                   # Rule runner and defect injector
 <!-- REPORT:TREE_TESTS:START -->
-├── tests/                         # 75/75 tests passed (from `results/test_report.json`)
+├── tests/                         # 96/96 tests passed (from `results/test_report.json`)
 <!-- REPORT:TREE_TESTS:END -->
 │   ├── conftest.py                # Session bootstrap fixture
 │   ├── test_enterprise_ci.py      # Concurrency stress, OpenAPI, and DOM contract tests
